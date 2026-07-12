@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useCallback, useRef } from 'react'
 import { AppLayout } from '@presentation/layouts/AppLayout'
 import { usePersonStore } from '@presentation/stores/usePersonStore'
 import { useOdtStore } from '@presentation/stores/useOdtStore'
@@ -10,12 +10,31 @@ import { OdtFileList } from '@presentation/components/odt/OdtFileList'
 import { OdtProcessPanel } from '@presentation/components/odt/OdtProcessPanel'
 import { BackupExportButton } from '@presentation/components/backup/BackupExportButton'
 import { BackupImportButton } from '@presentation/components/backup/BackupImportButton'
-import { Button } from '@presentation/components/ui/Button'
 import { toast } from '@presentation/components/ui/Toast'
 import type { Person } from '@domain/entities/Person'
-import type { PersonFormData, PersonFormOutput } from '@domain/schemas/PersonSchema'
+import type { PersonFormData } from '@domain/schemas/PersonSchema'
 import { PersonFormSchema } from '@domain/schemas/PersonSchema'
 import { container } from '@di/container'
+
+function buildTagMap(
+  person: Person | null,
+  defaults: Record<string, string>,
+): Record<string, string> {
+  const tagValueMap: Record<string, string> = {}
+
+  if (person) {
+    Object.assign(tagValueMap, person.toTagMap())
+  }
+
+  for (const [key, value] of Object.entries(defaults)) {
+    const upperKey = key.toUpperCase()
+    if (!tagValueMap[upperKey] && value) {
+      tagValueMap[upperKey] = value
+    }
+  }
+
+  return tagValueMap
+}
 
 export function DashboardPage() {
   const {
@@ -27,6 +46,8 @@ export function DashboardPage() {
     updatePerson,
     deletePerson,
     selectPerson,
+    saveStatus,
+    setSaveStatus,
   } = usePersonStore()
 
   const {
@@ -41,7 +62,8 @@ export function DashboardPage() {
 
   const { defaults, loadDefaults } = useSettingsStore()
 
-  const [editingPerson, setEditingPerson] = useState<Person | null>(null)
+  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pendingSaveData = useRef<{ id: string; data: PersonFormData } | null>(null)
 
   useEffect(() => {
     loadPersons()
@@ -50,43 +72,72 @@ export function DashboardPage() {
 
   const selectedPerson = persons.find((p) => p.id === selectedPersonId) ?? null
 
+  const handleSelectPerson = useCallback(
+    (id: string) => {
+      selectPerson(id)
+    },
+    [selectPerson],
+  )
+
+  const handleNewPerson = useCallback(() => {
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current)
+      debounceTimer.current = null
+    }
+    selectPerson(null)
+  }, [selectPerson])
+
   const handleCreatePerson = async (data: PersonFormData) => {
     const parsed = PersonFormSchema.parse(data)
     await createPerson(parsed)
     toast('Pessoa cadastrada com sucesso!', 'success')
   }
 
-  const handleUpdatePerson = async (id: string, data: PersonFormData) => {
-    const parsed = PersonFormSchema.parse(data)
-    await updatePerson(id, parsed)
-    setEditingPerson(null)
-    toast('Pessoa atualizada com sucesso!', 'success')
-  }
+  const handleAutosave = useCallback(
+    (formData: PersonFormData) => {
+      if (!selectedPersonId) return
+
+      if (debounceTimer.current) {
+        clearTimeout(debounceTimer.current)
+      }
+
+      pendingSaveData.current = { id: selectedPersonId, data: formData }
+
+      debounceTimer.current = setTimeout(async () => {
+        const pending = pendingSaveData.current
+        if (!pending) return
+
+        const parseResult = PersonFormSchema.safeParse(pending.data)
+        if (!parseResult.success) {
+          setSaveStatus(selectedPersonId, 'error')
+          return
+        }
+
+        setSaveStatus(selectedPersonId, 'saving')
+        try {
+          await updatePerson(pending.id, parseResult.data)
+          setSaveStatus(selectedPersonId, 'saved')
+        } catch {
+          setSaveStatus(selectedPersonId, 'error')
+        }
+      }, 500)
+    },
+    [selectedPersonId, updatePerson, setSaveStatus],
+  )
 
   const handleDeletePerson = async (id: string) => {
     if (confirm('Tem certeza que deseja remover esta pessoa?')) {
+      if (debounceTimer.current) {
+        clearTimeout(debounceTimer.current)
+        debounceTimer.current = null
+      }
       await deletePerson(id)
       toast('Pessoa removida.', 'info')
     }
   }
 
-  const handleEditPerson = (person: Person) => {
-    setEditingPerson(person)
-  }
-
   const handleProcessFiles = async () => {
-    let tagValueMap: Record<string, string> = {}
-
-    if (selectedPerson) {
-      tagValueMap = selectedPerson.toTagMap()
-    }
-
-    for (const [key, value] of Object.entries(defaults)) {
-      const upperKey = key.toUpperCase()
-      if (!tagValueMap[upperKey] && value) {
-        tagValueMap[upperKey] = value
-      }
-    }
+    const tagValueMap = buildTagMap(selectedPerson, defaults)
 
     const tagEntries = Object.entries(tagValueMap).filter(([, v]) => v)
     if (tagEntries.length === 0) {
@@ -110,22 +161,63 @@ export function DashboardPage() {
     }
   }
 
-  const handleDownloadAll = () => {
-    const completed = files.filter((f) => f.status === 'completed' && f.blob)
-    if (completed.length === 0) return
-    const results = completed.map((f) => ({
-      docId: f.id,
-      fileName: f.fileName,
-      status: 'completed' as const,
-      blob: f.blob!,
-    }))
+  const handleDownloadAll = async () => {
+    const completedFiles = files.filter((f) => f.status === 'completed' || f.file)
+    if (completedFiles.length === 0) return
+
+    const tagValueMap = buildTagMap(selectedPerson, defaults)
+    const results: { docId: string; fileName: string; status: 'completed'; blob: Blob }[] = []
+
+    const downloadable = completedFiles.filter((f) => f.file)
+    for (const fileEntry of downloadable) {
+      try {
+        const result = await container.processOdt.execute({
+          files: [{ id: fileEntry.id, file: fileEntry.file }],
+          tagValueMap,
+          concurrency: 1,
+        })
+        const completed = result.results[0]
+        if (completed?.status === 'completed' && completed.blob) {
+          results.push({
+            docId: fileEntry.id,
+            fileName: fileEntry.fileName,
+            status: 'completed',
+            blob: completed.blob,
+          })
+        }
+      } catch {
+        toast(`Erro ao processar "${fileEntry.fileName}"`, 'error')
+      }
+    }
+
+    if (results.length === 0) {
+      toast('Nenhum ficheiro pôde ser gerado.', 'error')
+      return
+    }
+
     container.download.downloadBatch(results)
   }
 
-  const handleDownloadSingle = (fileId: string) => {
-    const file = files.find((f) => f.id === fileId)
-    if (file?.blob) {
-      container.download.downloadBlob(file.blob, file.fileName)
+  const handleDownloadSingle = async (fileId: string) => {
+    const fileEntry = files.find((f) => f.id === fileId)
+    if (!fileEntry) return
+
+    const tagValueMap = buildTagMap(selectedPerson, defaults)
+
+    try {
+      const result = await container.processOdt.execute({
+        files: [{ id: fileEntry.id, file: fileEntry.file }],
+        tagValueMap,
+        concurrency: 1,
+      })
+      const completed = result.results[0]
+      if (completed?.status === 'completed' && completed.blob) {
+        container.download.downloadBlob(completed.blob, fileEntry.fileName)
+      } else {
+        toast(completed?.error ?? 'Erro ao gerar o documento.', 'error')
+      }
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Erro ao gerar o documento.', 'error')
     }
   }
 
@@ -136,11 +228,12 @@ export function DashboardPage() {
 
   const pendingFiles = files.filter((f) => f.status === 'pending')
   const completedFiles = files.filter((f) => f.status === 'completed')
-  const processingFiles = files.filter((f) => f.status === 'processing')
 
   const overallProgress = files.length > 0
     ? Math.round(files.reduce((sum, f) => sum + f.percent, 0) / files.length)
     : 0
+
+  const currentSaveStatus = selectedPersonId ? (saveStatus[selectedPersonId] ?? 'idle') : 'idle'
 
   return (
     <AppLayout title="Dashboard">
@@ -157,17 +250,27 @@ export function DashboardPage() {
 
           {/* Formulário */}
           <div className="mb-4 rounded-lg border border-gray-200 bg-white p-4">
-            <h3 className="mb-3 text-sm font-medium text-gray-700">
-              {editingPerson ? 'Editar Pessoa' : 'Nova Pessoa'}
-            </h3>
+            <div className="mb-3 flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-700">
+                {selectedPerson ? `Editar: ${selectedPerson.name}` : 'Nova Pessoa'}
+              </h3>
+              {selectedPerson && (
+                <button
+                  onClick={handleNewPerson}
+                  className="text-xs text-blue-600 hover:text-blue-800"
+                  type="button"
+                >
+                  + Nova Pessoa
+                </button>
+              )}
+            </div>
             <PersonForm
-              initialData={editingPerson}
-              onSubmit={
-                editingPerson
-                  ? (data) => handleUpdatePerson(editingPerson.id, data)
-                  : handleCreatePerson
-              }
-              onCancel={editingPerson ? () => setEditingPerson(null) : undefined}
+              key={selectedPerson?.id ?? 'new'}
+              initialData={selectedPerson}
+              mode={selectedPerson ? 'edit' : 'create'}
+              onSubmit={!selectedPerson ? handleCreatePerson : undefined}
+              onChange={selectedPerson ? handleAutosave : undefined}
+              saveStatus={selectedPerson ? currentSaveStatus : undefined}
             />
           </div>
 
@@ -176,9 +279,9 @@ export function DashboardPage() {
             persons={persons}
             selectedId={selectedPersonId}
             loading={personsLoading}
-            onSelect={selectPerson}
-            onEdit={handleEditPerson}
+            onSelect={handleSelectPerson}
             onDelete={handleDeletePerson}
+            saveStatus={saveStatus}
           />
         </div>
 
@@ -204,6 +307,7 @@ export function DashboardPage() {
             files={files}
             onRemove={removeFile}
             onClear={clearFiles}
+            onDownload={completedFiles.length > 0 ? handleDownloadSingle : undefined}
             isProcessing={isProcessing}
           />
 
@@ -215,30 +319,11 @@ export function DashboardPage() {
               onProcess={handleProcessFiles}
               onCancel={cancelProcessing}
               onDownloadAll={handleDownloadAll}
-              hasCompletedFiles={completedFiles.length > 0}
+              hasCompletedFiles={completedFiles.length > 0 || files.some((f) => f.file)}
               overallProgress={overallProgress}
             />
           </div>
 
-          {/* Downloads individuais */}
-          {completedFiles.length > 0 && !isProcessing && (
-            <div className="mt-4">
-              <h3 className="mb-2 text-sm font-medium text-gray-700">Ficheiros processados</h3>
-              <div className="flex flex-wrap gap-2">
-                {completedFiles.map((file) => (
-                  <Button
-                    key={file.id}
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => handleDownloadSingle(file.id)}
-                  >
-                    {file.fileName}
-                    {file.replacedTags !== undefined && ` (${file.replacedTags} tags)`}
-                  </Button>
-                ))}
-              </div>
-            </div>
-          )}
         </div>
       </div>
     </AppLayout>

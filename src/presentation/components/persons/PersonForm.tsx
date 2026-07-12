@@ -1,24 +1,31 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Input } from '@presentation/components/ui/Input'
 import { Button } from '@presentation/components/ui/Button'
 import { PersonFormSchema, type PersonFormData } from '@domain/schemas/PersonSchema'
 import type { Person } from '@domain/entities/Person'
+import { validateCPFInline, validateEmailInline, validateDateInline } from '@shared/utils/validation'
+
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 interface PersonFormProps {
   initialData?: Person | null
-  onSubmit: (data: PersonFormData) => Promise<void>
+  mode: 'create' | 'edit'
+  onSubmit?: (data: PersonFormData) => Promise<void>
+  onChange?: (data: PersonFormData) => void
   onCancel?: () => void
   loading?: boolean
+  saveStatus?: SaveStatus
 }
 
 export function PersonForm({
   initialData,
+  mode,
   onSubmit,
+  onChange,
   onCancel,
   loading = false,
+  saveStatus = 'idle',
 }: PersonFormProps) {
-  const isEditing = !!initialData
-
   const [form, setForm] = useState<PersonFormData>({
     name: initialData?.name ?? '',
     nationality: initialData?.nationality ?? '',
@@ -45,11 +52,31 @@ export function PersonForm({
         address: initialData.address,
         date: initialData.date.raw,
       })
+      setErrors({})
+    } else {
+      setForm({
+        name: '',
+        nationality: '',
+        maritalStatus: '',
+        profession: '',
+        rg: '',
+        cpf: '',
+        email: '',
+        address: '',
+        date: '',
+      })
+      setErrors({})
     }
   }, [initialData])
 
   const handleChange = (field: keyof PersonFormData, value: string) => {
-    setForm((prev) => ({ ...prev, [field]: value }))
+    setForm((prev) => {
+      const next = { ...prev, [field]: value }
+      if (mode === 'edit' && onChange) {
+        onChange(next)
+      }
+      return next
+    })
     if (errors[field]) {
       setErrors((prev) => {
         const next = { ...prev }
@@ -59,8 +86,31 @@ export function PersonForm({
     }
   }
 
+  const handleBlur = useCallback(
+    (field: keyof PersonFormData) => {
+      let message: string | null = null
+      switch (field) {
+        case 'cpf':
+          message = validateCPFInline(form.cpf)
+          break
+        case 'email':
+          message = validateEmailInline(form.email)
+          break
+        case 'date':
+          message = validateDateInline(form.date)
+          break
+      }
+      if (message) {
+        setErrors((prev) => ({ ...prev, [field]: message }))
+      }
+    },
+    [form.cpf, form.email, form.date],
+  )
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+    if (mode === 'edit') return
+
     const result = PersonFormSchema.safeParse(form)
     if (!result.success) {
       const fieldErrors: Record<string, string> = {}
@@ -75,20 +125,19 @@ export function PersonForm({
     }
 
     try {
-      await onSubmit(form)
-      if (!isEditing) {
-        setForm({
-          name: '',
-          nationality: '',
-          maritalStatus: '',
-          profession: '',
-          rg: '',
-          cpf: '',
-          email: '',
-          address: '',
-          date: '',
-        })
-      }
+      await onSubmit?.(form)
+      setForm({
+        name: '',
+        nationality: '',
+        maritalStatus: '',
+        profession: '',
+        rg: '',
+        cpf: '',
+        email: '',
+        address: '',
+        date: '',
+      })
+      setErrors({})
     } catch {
       // error handled by parent
     }
@@ -96,7 +145,36 @@ export function PersonForm({
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+      {mode === 'edit' && (
+        <div className="mb-1 flex items-center gap-2">
+          {saveStatus === 'saving' && (
+            <span className="flex items-center gap-1 text-xs text-amber-600">
+              <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
+              Salvando...
+            </span>
+          )}
+          {saveStatus === 'saved' && (
+            <span className="flex items-center gap-1 text-xs text-green-600">
+              <svg className="h-3 w-3" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+              </svg>
+              Alterações salvas
+            </span>
+          )}
+          {saveStatus === 'error' && (
+            <span className="flex items-center gap-1 text-xs text-red-600">
+              <svg className="h-3 w-3" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Erro ao salvar
+            </span>
+          )}
+        </div>
+      )}
+      <div className="grid grid-cols-1 gap-3">
         <Input
           label="Nome *"
           value={form.name}
@@ -108,6 +186,7 @@ export function PersonForm({
           label="CPF *"
           value={form.cpf}
           onChange={(e) => handleChange('cpf', e.target.value)}
+          onBlur={() => handleBlur('cpf')}
           error={errors.cpf}
           placeholder="123.456.789-00"
         />
@@ -116,6 +195,7 @@ export function PersonForm({
           type="email"
           value={form.email}
           onChange={(e) => handleChange('email', e.target.value)}
+          onBlur={() => handleBlur('email')}
           error={errors.email}
           placeholder="email@exemplo.com"
         />
@@ -124,6 +204,7 @@ export function PersonForm({
           type="date"
           value={form.date}
           onChange={(e) => handleChange('date', e.target.value)}
+          onBlur={() => handleBlur('date')}
           error={errors.date}
         />
         <Input
@@ -155,7 +236,7 @@ export function PersonForm({
           placeholder="12.345.678-9"
         />
       </div>
-      <div className="col-span-full">
+      <div>
         <Input
           label="Endereço"
           value={form.address}
@@ -165,16 +246,18 @@ export function PersonForm({
         />
       </div>
 
-      <div className="flex gap-2 pt-2">
-        <Button type="submit" disabled={loading}>
-          {loading ? 'Salvando...' : isEditing ? 'Atualizar' : 'Cadastrar'}
-        </Button>
-        {onCancel && (
-          <Button type="button" variant="secondary" onClick={onCancel}>
-            Cancelar
+      {mode === 'create' && (
+        <div className="flex gap-2 pt-2">
+          <Button type="submit" disabled={loading}>
+            {loading ? 'Salvando...' : 'Cadastrar'}
           </Button>
-        )}
-      </div>
+          {onCancel && (
+            <Button type="button" variant="secondary" onClick={onCancel}>
+              Cancelar
+            </Button>
+          )}
+        </div>
+      )}
     </form>
   )
 }

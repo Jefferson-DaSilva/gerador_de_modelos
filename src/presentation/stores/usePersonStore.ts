@@ -3,11 +3,14 @@ import type { Person } from '@domain/entities/Person'
 import type { PersonFormOutput } from '@domain/schemas/PersonSchema'
 import { container } from '@di/container'
 
+export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
+
 interface PersonStore {
   persons: Person[]
   selectedPersonId: string | null
   loading: boolean
   error: string | null
+  saveStatus: Record<string, SaveStatus>
 
   loadPersons: () => Promise<void>
   createPerson: (data: PersonFormOutput) => Promise<void>
@@ -15,6 +18,7 @@ interface PersonStore {
   deletePerson: (id: string) => Promise<void>
   selectPerson: (id: string | null) => void
   getSelectedPerson: () => Person | null
+  setSaveStatus: (id: string, status: SaveStatus) => void
   clearError: () => void
 }
 
@@ -23,6 +27,7 @@ export const usePersonStore = create<PersonStore>((set, get) => ({
   selectedPersonId: null,
   loading: false,
   error: null,
+  saveStatus: {},
 
   loadPersons: async () => {
     set({ loading: true, error: null })
@@ -78,5 +83,9 @@ export const usePersonStore = create<PersonStore>((set, get) => ({
     const { persons, selectedPersonId } = get()
     return selectedPersonId ? persons.find((p) => p.id === selectedPersonId) ?? null : null
   },
+  setSaveStatus: (id, status) =>
+    set((state) => ({
+      saveStatus: { ...state.saveStatus, [id]: status },
+    })),
   clearError: () => set({ error: null }),
 }))

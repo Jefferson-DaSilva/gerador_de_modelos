@@ -22,7 +22,7 @@ export function OdtProcessPanel({
   hasCompletedFiles,
   overallProgress,
 }: OdtProcessPanelProps) {
-  if (filesCount === 0) return null
+  if (filesCount === 0 && !hasCompletedFiles) return null
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4">

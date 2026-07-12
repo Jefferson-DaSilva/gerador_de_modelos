@@ -1,5 +1,4 @@
 import { ProgressBar } from '@presentation/components/ui/ProgressBar'
-import { Button } from '@presentation/components/ui/Button'
 
 interface OdtFileInfo {
   id: string
@@ -15,6 +14,7 @@ interface OdtFileListProps {
   files: OdtFileInfo[]
   onRemove: (id: string) => void
   onClear: () => void
+  onDownload?: (id: string) => void
   isProcessing: boolean
 }
 
@@ -24,7 +24,7 @@ function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-export function OdtFileList({ files, onRemove, onClear, isProcessing }: OdtFileListProps) {
+export function OdtFileList({ files, onRemove, onClear, onDownload, isProcessing }: OdtFileListProps) {
   if (files.length === 0) {
     return null
   }
@@ -67,23 +67,32 @@ export function OdtFileList({ files, onRemove, onClear, isProcessing }: OdtFileL
                 {file.status === 'failed' && file.error && (
                   <p className="mt-0.5 text-xs text-red-600">{file.error}</p>
                 )}
-                {(file.status === 'processing' || file.status === 'completed') && (
+                {file.status === 'processing' && (
                   <ProgressBar
                     percent={file.percent}
-                    variant={file.status === 'completed' ? 'success' : 'default'}
+                    variant="default"
                     className="mt-1"
                     showPercent={false}
                   />
                 )}
+                {file.status === 'completed' && (
+                  <span className="mt-1.5 inline-flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700">
+                    <svg className="h-3 w-3" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                    </svg>
+                    Concluído
+                  </span>
+                )}
               </div>
               <div className="ml-2 flex items-center gap-1">
-                {file.status === 'pending' && !isProcessing && (
+                {file.status !== 'processing' && !isProcessing && (
                   <button
                     onClick={() => onRemove(file.id)}
                     className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600"
                     title="Remover"
+                    aria-label={`Remover ${file.fileName}`}
                   >
-                    <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="h-4 w-4" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>
@@ -91,18 +100,30 @@ export function OdtFileList({ files, onRemove, onClear, isProcessing }: OdtFileL
                 {file.status === 'processing' && (
                   <span className="text-xs text-blue-600">{file.percent}%</span>
                 )}
-                {file.status === 'completed' && (
-                  <svg className="h-5 w-5 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                {file.status === 'completed' && onDownload && (
+                  <button
+                    onClick={() => onDownload(file.id)}
+                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-blue-600"
+                    title="Download"
+                    aria-label={`Download ${file.fileName}`}
+                  >
+                    <svg className="h-4 w-4" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                  </button>
+                )}
+                {file.status === 'completed' && !onDownload && (
+                  <svg className="h-5 w-5 text-green-600" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
                   </svg>
                 )}
                 {file.status === 'failed' && (
-                  <svg className="h-5 w-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="h-5 w-5 text-red-600" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
                 )}
                 {file.status === 'cancelled' && (
-                  <svg className="h-5 w-5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="h-5 w-5 text-gray-400" aria-hidden="true" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 5.636a9 9 0 11-12.728 0 9 9 0 0112.728 0zM12 8v4" />
                   </svg>
                 )}

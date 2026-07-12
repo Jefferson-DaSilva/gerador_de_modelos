@@ -1,14 +1,15 @@
 import type { Person } from '@domain/entities/Person'
 import { PersonCard } from '@presentation/components/persons/PersonCard'
 import { Spinner } from '@presentation/components/ui/Spinner'
+import type { SaveStatus } from '@presentation/stores/usePersonStore'
 
 interface PersonListProps {
   persons: Person[]
   selectedId: string | null
   loading: boolean
   onSelect: (id: string) => void
-  onEdit: (person: Person) => void
   onDelete: (id: string) => void
+  saveStatus?: Record<string, SaveStatus>
 }
 
 export function PersonList({
@@ -16,8 +17,8 @@ export function PersonList({
   selectedId,
   loading,
   onSelect,
-  onEdit,
   onDelete,
+  saveStatus = {},
 }: PersonListProps) {
   if (loading) {
     return (
@@ -43,9 +44,10 @@ export function PersonList({
         <PersonCard
           key={person.id}
           person={person}
+          isSelected={person.id === selectedId}
           onSelect={onSelect}
-          onEdit={onEdit}
           onDelete={onDelete}
+          saveStatus={saveStatus[person.id] ?? 'idle'}
         />
       ))}
     </div>

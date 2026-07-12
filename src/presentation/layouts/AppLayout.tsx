@@ -15,9 +15,12 @@ export function AppLayout({ children, title }: AppLayoutProps) {
             {title && <p className="text-sm text-gray-500">{title}</p>}
           </div>
           <div className="flex items-center gap-2">
-            <span className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
+            <span
+              className="flex items-center gap-1 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800"
+              title="Seus dados ficam apenas neste computador. Nenhuma informação é enviada para a internet."
+            >
               <span className="h-1.5 w-1.5 rounded-full bg-green-500" />
-              Offline
+              Modo Offline
             </span>
           </div>
         </div>
