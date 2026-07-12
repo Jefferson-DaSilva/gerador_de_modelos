@@ -35,7 +35,7 @@ export function PersonForm({
     cpf: initialData?.cpf.toString() ?? '',
     email: initialData?.email.toString() ?? '',
     address: initialData?.address ?? '',
-    date: initialData?.date.raw ?? '',
+      date: initialData?.date.formattedBR ?? '',
   })
   const [errors, setErrors] = useState<Record<string, string>>({})
 
@@ -50,7 +50,7 @@ export function PersonForm({
         cpf: initialData.cpf.raw,
         email: initialData.email.raw,
         address: initialData.address,
-        date: initialData.date.raw,
+        date: initialData.date.formattedBR,
       })
       setErrors({})
     } else {
@@ -201,11 +201,11 @@ export function PersonForm({
         />
         <Input
           label="Data *"
-          type="date"
           value={form.date}
           onChange={(e) => handleChange('date', e.target.value)}
           onBlur={() => handleBlur('date')}
           error={errors.date}
+          placeholder="dd/mm/aaaa"
         />
         <Input
           label="Nacionalidade"

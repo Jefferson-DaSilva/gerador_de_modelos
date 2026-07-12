@@ -18,7 +18,7 @@ const FIELD_DEFS: { key: keyof DefaultValues; label: string; placeholder: string
   { key: 'cpf', label: 'CPF', placeholder: 'Valor padrão para CPF' },
   { key: 'email', label: 'E-mail', placeholder: 'Valor padrão para e-mail' },
   { key: 'address', label: 'Endereço', placeholder: 'Valor padrão para endereço' },
-  { key: 'date', label: 'Data', placeholder: 'Valor padrão para data' },
+  { key: 'date', label: 'Data', placeholder: 'Valor padrão para data (dd/mm/aaaa)' },
 ]
 
 export function DefaultValuesForm({ values, onSave, loading }: DefaultValuesFormProps) {

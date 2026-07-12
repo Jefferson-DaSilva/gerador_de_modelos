@@ -1,6 +1,6 @@
 const CPF_LENGTH = 11
 const ALL_DIGITS_EQUAL = /^(\d)\1{10}$/
-const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/
+const BR_DATE_REGEX = /^\d{2}\/\d{2}\/\d{4}$/
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 function validateCPFChecksum(cpf: string): boolean {
@@ -57,12 +57,15 @@ export function validateDateInline(value: string): string | null {
   const trimmed = value.trim()
   if (trimmed.length === 0) return null
   if (trimmed.length !== 10) {
-    return 'Use o formato AAAA-MM-DD'
+    return 'Use o formato dd/mm/aaaa'
   }
-  if (!DATE_REGEX.test(trimmed)) {
-    return 'Use o formato AAAA-MM-DD'
+  if (!BR_DATE_REGEX.test(trimmed)) {
+    return 'Use o formato dd/mm/aaaa'
   }
-  const [year, month, day] = trimmed.split('-').map(Number)
+  const [dayStr, monthStr, yearStr] = trimmed.split('/')
+  const day = Number(dayStr)
+  const month = Number(monthStr)
+  const year = Number(yearStr)
   const date = new Date(year, month - 1, day)
   if (
     date.getFullYear() !== year ||

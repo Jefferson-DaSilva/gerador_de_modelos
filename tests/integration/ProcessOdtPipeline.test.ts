@@ -30,7 +30,7 @@ describe('ProcessOdtPipeline', () => {
       CPF: '123.456.789-00',
       EMAIL: 'joao@exemplo.com',
       ENDERECO: 'Rua das Flores, 123 - Centro',
-      DATA: '15/03/1985',
+      DATA: '15 de março de 1985',
     }
 
     const progressEvents: { docId: string; percent: number; status: string }[] = []

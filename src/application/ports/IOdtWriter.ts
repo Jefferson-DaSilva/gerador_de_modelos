@@ -1,3 +1,3 @@
 export interface IOdtWriter {
-  buildOdt(originalFile: File, modifiedXml: string): Promise<Blob>
+  buildOdt(originalBuffer: ArrayBuffer, modifiedXml: string): Promise<Blob>
 }

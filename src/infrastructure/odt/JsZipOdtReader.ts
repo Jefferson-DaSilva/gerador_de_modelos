@@ -3,9 +3,8 @@ import { TagReplacer } from '@domain/services/TagReplacer'
 import { ODT_CONTENT_PATH } from '@infrastructure/odt/odt.constants'
 
 export class JsZipOdtReader implements IOdtReader {
-  async readContentXml(file: File): Promise<string> {
+  async readContentXml(buffer: ArrayBuffer): Promise<string> {
     const JSZip = (await import('jszip')).default
-    const buffer = await file.arrayBuffer()
     const zip = await JSZip.loadAsync(buffer)
 
     const contentFile = zip.file(ODT_CONTENT_PATH)

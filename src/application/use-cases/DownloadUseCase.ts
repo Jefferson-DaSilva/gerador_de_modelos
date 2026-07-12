@@ -12,42 +12,16 @@ export class DownloadUseCase {
     setTimeout(() => URL.revokeObjectURL(url), 5000)
   }
 
-  downloadBatch(results: ProcessOdtFileResult[]): void {
+  async downloadBatch(results: ProcessOdtFileResult[]): Promise<void> {
     const succeeded = results
       .filter((r) => r.status === 'completed' && r.blob != null)
       .map((r) => ({ fileName: r.fileName, blob: r.blob! }))
     if (succeeded.length === 0) return
 
-    if (succeeded.length === 1) {
-      this.downloadBlob(succeeded[0].blob, succeeded[0].fileName)
-      return
+    for (const item of succeeded) {
+      this.downloadBlob(item.blob, item.fileName)
+      await new Promise((resolve) => setTimeout(resolve, 300))
     }
-
-    this.downloadBlobsBatch(succeeded)
-  }
-
-  private async downloadBlobsBatch(
-    items: { fileName: string; blob: Blob }[],
-  ): Promise<void> {
-    const JSZip = (await import('jszip')).default
-    const zip = new JSZip()
-
-    const nameCount = new Map<string, number>()
-    for (const { fileName, blob } of items) {
-      let uniqueName = fileName
-      const count = nameCount.get(fileName) || 0
-      nameCount.set(fileName, count + 1)
-      if (count > 0) {
-        const dotIndex = fileName.lastIndexOf('.')
-        const base = dotIndex > 0 ? fileName.slice(0, dotIndex) : fileName
-        const ext = dotIndex > 0 ? fileName.slice(dotIndex) : ''
-        uniqueName = `${base} (${count})${ext}`
-      }
-      zip.file(uniqueName, blob)
-    }
-
-    const zipBlob = await zip.generateAsync({ type: 'blob' })
-    this.downloadBlob(zipBlob, 'modelos-processados.zip')
   }
 
   downloadJson(json: string, fileName: string): void {

@@ -8,8 +8,6 @@ import { PersonList } from '@presentation/components/persons/PersonList'
 import { OdtUploadArea } from '@presentation/components/odt/OdtUploadArea'
 import { OdtFileList } from '@presentation/components/odt/OdtFileList'
 import { OdtProcessPanel } from '@presentation/components/odt/OdtProcessPanel'
-import { BackupExportButton } from '@presentation/components/backup/BackupExportButton'
-import { BackupImportButton } from '@presentation/components/backup/BackupImportButton'
 import { toast } from '@presentation/components/ui/Toast'
 import type { Person } from '@domain/entities/Person'
 import type { PersonFormData } from '@domain/schemas/PersonSchema'
@@ -117,6 +115,7 @@ export function DashboardPage() {
         try {
           await updatePerson(pending.id, parseResult.data)
           setSaveStatus(selectedPersonId, 'saved')
+          useOdtStore.getState().resetResults()
         } catch {
           setSaveStatus(selectedPersonId, 'error')
         }
@@ -124,6 +123,31 @@ export function DashboardPage() {
     },
     [selectedPersonId, updatePerson, setSaveStatus],
   )
+
+  const flushPendingAutosave = useCallback(async (): Promise<Person | null> => {
+    if (debounceTimer.current) {
+      clearTimeout(debounceTimer.current)
+      debounceTimer.current = null
+    }
+
+    const pending = pendingSaveData.current
+    if (!pending) return selectedPerson
+
+    const parseResult = PersonFormSchema.safeParse(pending.data)
+    if (!parseResult.success) return selectedPerson
+
+    setSaveStatus(pending.id, 'saving')
+    try {
+      await updatePerson(pending.id, parseResult.data)
+      setSaveStatus(pending.id, 'saved')
+      pendingSaveData.current = null
+      useOdtStore.getState().resetResults()
+      return usePersonStore.getState().persons.find((p) => p.id === pending.id) ?? null
+    } catch {
+      setSaveStatus(pending.id, 'error')
+      return selectedPerson
+    }
+  }, [selectedPerson, updatePerson, setSaveStatus])
 
   const handleDeletePerson = async (id: string) => {
     if (confirm('Tem certeza que deseja remover esta pessoa?')) {
@@ -137,7 +161,8 @@ export function DashboardPage() {
   }
 
   const handleProcessFiles = async () => {
-    const tagValueMap = buildTagMap(selectedPerson, defaults)
+    const person = await flushPendingAutosave()
+    const tagValueMap = buildTagMap(person, defaults)
 
     const tagEntries = Object.entries(tagValueMap).filter(([, v]) => v)
     if (tagEntries.length === 0) {
@@ -162,14 +187,25 @@ export function DashboardPage() {
   }
 
   const handleDownloadAll = async () => {
-    const completedFiles = files.filter((f) => f.status === 'completed' || f.file)
-    if (completedFiles.length === 0) return
+    const person = await flushPendingAutosave()
 
-    const tagValueMap = buildTagMap(selectedPerson, defaults)
+    const currentFiles = useOdtStore.getState().files
+    const completedFiles = currentFiles.filter((f) => f.status === 'completed' && f.blob)
+    const pendingFiles = currentFiles.filter((f) => !f.blob && f.file)
+
+    const tagValueMap = buildTagMap(person, defaults)
     const results: { docId: string; fileName: string; status: 'completed'; blob: Blob }[] = []
 
-    const downloadable = completedFiles.filter((f) => f.file)
-    for (const fileEntry of downloadable) {
+    for (const fileEntry of completedFiles) {
+      results.push({
+        docId: fileEntry.id,
+        fileName: fileEntry.fileName,
+        status: 'completed',
+        blob: fileEntry.blob!,
+      })
+    }
+
+    for (const fileEntry of pendingFiles) {
       try {
         const result = await container.processOdt.execute({
           files: [{ id: fileEntry.id, file: fileEntry.file }],
@@ -195,14 +231,26 @@ export function DashboardPage() {
       return
     }
 
-    container.download.downloadBatch(results)
+    await container.download.downloadBatch(results)
   }
 
   const handleDownloadSingle = async (fileId: string) => {
-    const fileEntry = files.find((f) => f.id === fileId)
+    const person = await flushPendingAutosave()
+
+    const fileEntry = useOdtStore.getState().files.find((f) => f.id === fileId)
     if (!fileEntry) return
 
-    const tagValueMap = buildTagMap(selectedPerson, defaults)
+    if (fileEntry.blob && !pendingSaveData.current) {
+      container.download.downloadBlob(fileEntry.blob, fileEntry.fileName)
+      return
+    }
+
+    if (!fileEntry.file) {
+      toast('Ficheiro de origem não disponível para processamento.', 'error')
+      return
+    }
+
+    const tagValueMap = buildTagMap(person, defaults)
 
     try {
       const result = await container.processOdt.execute({
@@ -221,11 +269,6 @@ export function DashboardPage() {
     }
   }
 
-  const handleBackupImported = () => {
-    loadPersons()
-    loadDefaults()
-  }
-
   const pendingFiles = files.filter((f) => f.status === 'pending')
   const completedFiles = files.filter((f) => f.status === 'completed')
 
@@ -240,12 +283,8 @@ export function DashboardPage() {
       <div className="flex gap-6">
         {/* Painel Esquerdo - Pessoas */}
         <div className="w-80 flex-shrink-0">
-          <div className="mb-4 flex items-center justify-between">
+          <div className="mb-4">
             <h2 className="text-base font-semibold text-gray-900">Pessoas</h2>
-            <div className="flex gap-1">
-              <BackupExportButton />
-              <BackupImportButton onImported={handleBackupImported} />
-            </div>
           </div>
 
           {/* Formulário */}

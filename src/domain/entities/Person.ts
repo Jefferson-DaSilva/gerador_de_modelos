@@ -115,7 +115,7 @@ export class Person {
       'E-MAIL': this.email.raw,
       ENDERECO: this.address,
       ENDEREÇO: this.address,
-      DATA: this.date.formattedBR,
+      DATA: this.date.formattedExtenso,
     }
   }
 

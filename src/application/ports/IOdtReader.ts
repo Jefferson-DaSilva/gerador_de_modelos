@@ -1,4 +1,4 @@
 export interface IOdtReader {
-  readContentXml(file: File): Promise<string>
+  readContentXml(buffer: ArrayBuffer): Promise<string>
   extractTags(xmlContent: string): string[]
 }

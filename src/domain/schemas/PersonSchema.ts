@@ -3,6 +3,11 @@ import { CPF } from '@domain/value-objects/CPF'
 import { Email } from '@domain/value-objects/Email'
 import { DateVO } from '@domain/value-objects/DateVO'
 
+function brDateToISO(value: string): string {
+  const [day, month, year] = value.split('/')
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`
+}
+
 export const PersonFormSchema = z.object({
   name: z
     .string()
@@ -25,7 +30,8 @@ export const PersonFormSchema = z.object({
   address: z.string().max(500).transform((s) => s.trim()).optional().default(''),
   date: z
     .string()
-    .refine((s) => DateVO.isValid(s), 'Data inválida (use YYYY-MM-DD)'),
+    .refine((s) => DateVO.isValidBR(s), 'Data inválida (use dd/mm/aaaa)')
+    .transform((s) => brDateToISO(s)),
 })
 
 export type PersonFormData = z.input<typeof PersonFormSchema>

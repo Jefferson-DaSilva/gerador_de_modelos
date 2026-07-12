@@ -31,7 +31,8 @@ export class ProcessOdtUseCase {
 
         onProgress?.({ docId, fileName: file.name, percent: 10, status: 'processing' })
 
-        const xmlContent = await this.odtReader.readContentXml(file)
+        const buffer = await file.arrayBuffer()
+        const xmlContent = await this.odtReader.readContentXml(buffer)
 
         if (signal?.aborted) {
           result.status = 'cancelled'
@@ -57,7 +58,7 @@ export class ProcessOdtUseCase {
 
         onProgress?.({ docId, fileName: file.name, percent: 60, status: 'processing' })
 
-        const blob = await this.odtWriter.buildOdt(file, modifiedXml)
+        const blob = await this.odtWriter.buildOdt(buffer, modifiedXml)
 
         result.status = 'completed'
         result.blob = blob
