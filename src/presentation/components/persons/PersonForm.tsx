@@ -158,7 +158,7 @@ export function PersonForm({
       {mode === 'edit' && (
         <div className="mb-1 flex items-center gap-2">
           {saveStatus === 'saving' && (
-            <span className="flex items-center gap-1 text-xs text-amber-600">
+              <span className="flex items-center gap-1 text-xs text-amber-700">
               <svg className="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
@@ -199,7 +199,7 @@ export function PersonForm({
             <button
               type="button"
               onClick={() => setIsNameEditing(true)}
-              className="mb-0.5 flex-shrink-0 rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              className="mb-0.5 flex-shrink-0 rounded-md p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 transition-colors"
               title="Editar nome"
             >
               <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

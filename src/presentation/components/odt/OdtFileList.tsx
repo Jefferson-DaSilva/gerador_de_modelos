@@ -65,7 +65,7 @@ export function OdtFileList({ files, onRemove, onClear, onDownload, isProcessing
                   </p>
                 )}
                 {file.status === 'failed' && file.error && (
-                  <p className="mt-0.5 text-xs text-red-600">{file.error}</p>
+                  <p className="mt-0.5 text-xs text-red-700">{file.error}</p>
                 )}
                 {file.status === 'processing' && (
                   <ProgressBar
@@ -88,11 +88,11 @@ export function OdtFileList({ files, onRemove, onClear, onDownload, isProcessing
                 {file.status !== 'processing' && !isProcessing && (
                   <button
                     onClick={() => onRemove(file.id)}
-                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600"
+                    className="rounded p-2 text-gray-500 hover:bg-gray-100 hover:text-red-600"
                     title="Remover"
                     aria-label={`Remover ${file.fileName}`}
                   >
-                    <svg className="h-4 w-4" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="h-5 w-5" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                     </svg>
                   </button>
@@ -103,11 +103,11 @@ export function OdtFileList({ files, onRemove, onClear, onDownload, isProcessing
                 {file.status === 'completed' && onDownload && (
                   <button
                     onClick={() => onDownload(file.id)}
-                    className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-blue-600"
+                    className="rounded p-2 text-gray-500 hover:bg-gray-100 hover:text-blue-600"
                     title="Download"
                     aria-label={`Download ${file.fileName}`}
                   >
-                    <svg className="h-4 w-4" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg className="h-5 w-5" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
                   </button>

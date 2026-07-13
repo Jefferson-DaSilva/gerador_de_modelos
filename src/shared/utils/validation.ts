@@ -1,27 +1,9 @@
+import { CPF } from '@domain/value-objects/CPF'
+
 const CPF_LENGTH = 11
 const ALL_DIGITS_EQUAL = /^(\d)\1{10}$/
 const BR_DATE_REGEX = /^\d{2}\/\d{2}\/\d{4}$/
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
-function validateCPFChecksum(cpf: string): boolean {
-  let sum = 0
-  for (let i = 0; i < 9; i++) {
-    sum += parseInt(cpf[i]) * (10 - i)
-  }
-  let remainder = (sum * 10) % 11
-  if (remainder === 10) remainder = 0
-  if (remainder !== parseInt(cpf[9])) return false
-
-  sum = 0
-  for (let i = 0; i < 10; i++) {
-    sum += parseInt(cpf[i]) * (11 - i)
-  }
-  remainder = (sum * 10) % 11
-  if (remainder === 10) remainder = 0
-  if (remainder !== parseInt(cpf[10])) return false
-
-  return true
-}
 
 export function validateCPFInline(value: string): string | null {
   if (!value) return null
@@ -33,7 +15,7 @@ export function validateCPFInline(value: string): string | null {
   if (ALL_DIGITS_EQUAL.test(cleaned)) {
     return 'CPF não pode ter todos os dígitos iguais'
   }
-  if (!validateCPFChecksum(cleaned)) {
+  if (!CPF.validateChecksum(cleaned)) {
     return 'CPF inválido: dígitos verificadores incorretos'
   }
   return null

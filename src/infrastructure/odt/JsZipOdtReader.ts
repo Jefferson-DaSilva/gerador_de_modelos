@@ -2,6 +2,8 @@ import type { IOdtReader } from '@application/ports/IOdtReader'
 import { TagReplacer } from '@domain/services/TagReplacer'
 import { ODT_CONTENT_PATH } from '@infrastructure/odt/odt.constants'
 
+const MAX_XML_SIZE = 50 * 1024 * 1024
+
 export class JsZipOdtReader implements IOdtReader {
   async readContentXml(buffer: ArrayBuffer): Promise<string> {
     const JSZip = (await import('jszip')).default
@@ -13,6 +15,11 @@ export class JsZipOdtReader implements IOdtReader {
     }
 
     const content = await contentFile.async('string')
+    if (content.length > MAX_XML_SIZE) {
+      throw new Error(
+        `Ficheiro ODT excede o tamanho máximo permitido de ${MAX_XML_SIZE / 1024 / 1024}MB`,
+      )
+    }
     return content
   }
 

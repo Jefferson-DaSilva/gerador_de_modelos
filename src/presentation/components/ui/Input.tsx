@@ -26,7 +26,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           } disabled:bg-gray-100 disabled:cursor-not-allowed ${className}`}
           {...props}
         />
-        {error && <span className="text-xs text-red-600">{error}</span>}
+        {error && <span className="text-sm text-red-700">{error}</span>}
       </div>
     )
   },

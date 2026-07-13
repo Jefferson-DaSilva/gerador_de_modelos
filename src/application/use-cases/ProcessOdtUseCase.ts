@@ -56,6 +56,8 @@ export class ProcessOdtUseCase {
 
         const { replaced: modifiedXml, count: replacedCount } = TagReplacer.replace(xmlContent, tagValueMap)
 
+        const unmatched = TagReplacer.validateAllTagsReplaced(xmlContent, tagValueMap)
+
         onProgress?.({ docId, fileName: file.name, percent: 60, status: 'processing' })
 
         const blob = await this.odtWriter.buildOdt(buffer, modifiedXml)
@@ -63,6 +65,7 @@ export class ProcessOdtUseCase {
         result.status = 'completed'
         result.blob = blob
         result.replacedTags = replacedCount
+        result.unmatchedTags = unmatched.length > 0 ? unmatched : undefined
         onProgress?.({ docId, fileName: file.name, percent: 100, status: 'completed' })
       } catch (err) {
         console.error(`[ProcessOdt] Erro ao processar "${file.name}":`, err)
@@ -82,7 +85,7 @@ export class ProcessOdtUseCase {
         const item = files[index]
         index++
 
-        const task = processFile(item.id, item.file).then(() => {
+        const task = processFile(item.id, item.file).finally(() => {
           running.delete(task)
         })
         running.add(task)

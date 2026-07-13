@@ -34,13 +34,13 @@ export function PersonCard({ person, isSelected, onSelect, onDelete, saveStatus 
           {isSelected && saveStatus !== 'idle' && (
             <p className="mt-1 text-xs">
               {saveStatus === 'saving' && (
-                <span className="text-amber-600">Salvando...</span>
+                <span className="text-amber-700">Salvando...</span>
               )}
               {saveStatus === 'saved' && (
                 <span className="text-green-600">Salvo</span>
               )}
               {saveStatus === 'error' && (
-                <span className="text-red-600">Erro ao salvar</span>
+                <span className="text-red-700">Erro ao salvar</span>
               )}
             </p>
           )}
@@ -51,11 +51,11 @@ export function PersonCard({ person, isSelected, onSelect, onDelete, saveStatus 
               e.stopPropagation()
               onDelete(person.id)
             }}
-            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600"
+            className="rounded p-2 text-gray-500 hover:bg-gray-100 hover:text-red-600"
             title="Remover"
             aria-label={`Remover ${person.name}`}
           >
-            <svg className="h-4 w-4" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className="h-5 w-5" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
             </svg>
           </button>

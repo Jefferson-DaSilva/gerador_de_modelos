@@ -33,7 +33,7 @@ export class CPF {
     return CPF.tryCreate(raw) !== null
   }
 
-  private static validateChecksum(cpf: string): boolean {
+  static validateChecksum(cpf: string): boolean {
     let sum = 0
     for (let i = 0; i < 9; i++) {
       sum += parseInt(cpf[i]) * (10 - i)

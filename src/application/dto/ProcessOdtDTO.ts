@@ -37,4 +37,5 @@ export interface ProcessOdtFileResult {
   blob?: Blob
   error?: string
   replacedTags?: number
+  unmatchedTags?: string[]
 }
