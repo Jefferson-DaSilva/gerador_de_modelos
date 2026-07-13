@@ -1,4 +1,4 @@
-import { useEffect, useCallback, useRef } from 'react'
+import { useEffect, useCallback } from 'react'
 import { AppLayout } from '@presentation/layouts/AppLayout'
 import { usePersonStore } from '@presentation/stores/usePersonStore'
 import { useOdtStore } from '@presentation/stores/useOdtStore'
@@ -7,8 +7,8 @@ import { PersonForm } from '@presentation/components/persons/PersonForm'
 import { PersonList } from '@presentation/components/persons/PersonList'
 import { OdtUploadArea } from '@presentation/components/odt/OdtUploadArea'
 import { OdtFileList } from '@presentation/components/odt/OdtFileList'
-import { OdtProcessPanel } from '@presentation/components/odt/OdtProcessPanel'
 import { toast } from '@presentation/components/ui/Toast'
+import { useAutosaveCallback } from '@shared/hooks/useAutosave'
 import type { Person } from '@domain/entities/Person'
 import type { PersonFormData } from '@domain/schemas/PersonSchema'
 import { PersonFormSchema } from '@domain/schemas/PersonSchema'
@@ -50,18 +50,32 @@ export function DashboardPage() {
 
   const {
     files,
-    isProcessing,
     addFiles,
     removeFile,
     clearFiles,
-    processFiles,
-    cancelProcessing,
   } = useOdtStore()
 
   const { defaults, loadDefaults } = useSettingsStore()
 
-  const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const pendingSaveData = useRef<{ id: string; data: PersonFormData } | null>(null)
+  const autosave = useAutosaveCallback<PersonFormData>(
+    async (data) => {
+      if (!selectedPersonId) return
+      const parseResult = PersonFormSchema.safeParse(data)
+      if (!parseResult.success) {
+        setSaveStatus(selectedPersonId, 'error')
+        return
+      }
+      setSaveStatus(selectedPersonId, 'saving')
+      try {
+        await updatePerson(selectedPersonId, parseResult.data)
+        setSaveStatus(selectedPersonId, 'saved')
+      } catch {
+        setSaveStatus(selectedPersonId, 'error')
+      }
+    },
+  )
+
+  const { schedule, flush, cancel } = autosave
 
   useEffect(() => {
     loadPersons()
@@ -78,12 +92,9 @@ export function DashboardPage() {
   )
 
   const handleNewPerson = useCallback(() => {
-    if (debounceTimer.current) {
-      clearTimeout(debounceTimer.current)
-      debounceTimer.current = null
-    }
+    cancel()
     selectPerson(null)
-  }, [selectPerson])
+  }, [cancel, selectPerson])
 
   const handleCreatePerson = async (data: PersonFormData) => {
     const parsed = PersonFormSchema.parse(data)
@@ -94,118 +105,33 @@ export function DashboardPage() {
   const handleAutosave = useCallback(
     (formData: PersonFormData) => {
       if (!selectedPersonId) return
-
-      if (debounceTimer.current) {
-        clearTimeout(debounceTimer.current)
-      }
-
-      pendingSaveData.current = { id: selectedPersonId, data: formData }
-
-      debounceTimer.current = setTimeout(async () => {
-        const pending = pendingSaveData.current
-        if (!pending) return
-
-        const parseResult = PersonFormSchema.safeParse(pending.data)
-        if (!parseResult.success) {
-          setSaveStatus(selectedPersonId, 'error')
-          return
-        }
-
-        setSaveStatus(selectedPersonId, 'saving')
-        try {
-          await updatePerson(pending.id, parseResult.data)
-          setSaveStatus(selectedPersonId, 'saved')
-          useOdtStore.getState().resetResults()
-        } catch {
-          setSaveStatus(selectedPersonId, 'error')
-        }
-      }, 500)
+      schedule(formData)
     },
-    [selectedPersonId, updatePerson, setSaveStatus],
+    [selectedPersonId, schedule],
   )
 
-  const flushPendingAutosave = useCallback(async (): Promise<Person | null> => {
-    if (debounceTimer.current) {
-      clearTimeout(debounceTimer.current)
-      debounceTimer.current = null
-    }
-
-    const pending = pendingSaveData.current
-    if (!pending) return selectedPerson
-
-    const parseResult = PersonFormSchema.safeParse(pending.data)
-    if (!parseResult.success) return selectedPerson
-
-    setSaveStatus(pending.id, 'saving')
-    try {
-      await updatePerson(pending.id, parseResult.data)
-      setSaveStatus(pending.id, 'saved')
-      pendingSaveData.current = null
-      useOdtStore.getState().resetResults()
-      return usePersonStore.getState().persons.find((p) => p.id === pending.id) ?? null
-    } catch {
-      setSaveStatus(pending.id, 'error')
-      return selectedPerson
-    }
-  }, [selectedPerson, updatePerson, setSaveStatus])
+  const flushAndGetPerson = useCallback(async (): Promise<Person | null> => {
+    await flush()
+    const id = selectedPersonId
+    if (!id) return null
+    return usePersonStore.getState().persons.find((p) => p.id === id) ?? null
+  }, [flush, selectedPersonId])
 
   const handleDeletePerson = async (id: string) => {
     if (confirm('Tem certeza que deseja remover esta pessoa?')) {
-      if (debounceTimer.current) {
-        clearTimeout(debounceTimer.current)
-        debounceTimer.current = null
-      }
+      cancel()
       await deletePerson(id)
       toast('Pessoa removida.', 'info')
     }
   }
 
-  const handleProcessFiles = async () => {
-    const person = await flushPendingAutosave()
-    const tagValueMap = buildTagMap(person, defaults)
-
-    const tagEntries = Object.entries(tagValueMap).filter(([, v]) => v)
-    if (tagEntries.length === 0) {
-      toast('Selecione uma pessoa ou configure valores padrão antes de processar.', 'error')
-      return
-    }
-
-    try {
-      await processFiles(tagValueMap)
-      const succeeded = useOdtStore.getState().files.filter((f) => f.status === 'completed').length
-      const failed = useOdtStore.getState().files.filter((f) => f.status === 'failed').length
-      if (succeeded > 0 && failed === 0) {
-        toast(`${succeeded} ficheiro(s) processado(s) com sucesso!`, 'success')
-      } else if (succeeded > 0 && failed > 0) {
-        toast(`${succeeded} sucesso, ${failed} falha(s).`, 'info')
-      } else if (failed > 0) {
-        toast(`${failed} ficheiro(s) com erro. Verifique os detalhes.`, 'error')
-      }
-    } catch (err) {
-      toast(err instanceof Error ? err.message : 'Erro ao processar', 'error')
-    }
-  }
-
   const handleDownloadAll = async () => {
-    const person = await flushPendingAutosave()
-
+    const person = await flushAndGetPerson()
     const currentFiles = useOdtStore.getState().files
-    const completedFiles = currentFiles.filter((f) => f.status === 'completed' && f.blob)
-    const pendingFiles = currentFiles.filter((f) => !f.blob && f.file)
-
     const tagValueMap = buildTagMap(person, defaults)
-    const results: { docId: string; fileName: string; status: 'completed'; blob: Blob }[] = []
+    const downloads: { docId: string; fileName: string; status: 'completed'; blob: Blob }[] = []
 
-    for (const fileEntry of completedFiles) {
-      results.push({
-        docId: fileEntry.id,
-        fileName: fileEntry.fileName,
-        status: 'completed',
-        blob: fileEntry.blob!,
-      })
-    }
-
-    for (const fileEntry of pendingFiles) {
+    for (const fileEntry of currentFiles) {
       try {
         const result = await container.processOdt.execute({
           files: [{ id: fileEntry.id, file: fileEntry.file }],
@@ -214,7 +140,7 @@ export function DashboardPage() {
         })
         const completed = result.results[0]
         if (completed?.status === 'completed' && completed.blob) {
-          results.push({
+          downloads.push({
             docId: fileEntry.id,
             fileName: fileEntry.fileName,
             status: 'completed',
@@ -226,29 +152,19 @@ export function DashboardPage() {
       }
     }
 
-    if (results.length === 0) {
+    if (downloads.length === 0) {
       toast('Nenhum ficheiro pôde ser gerado.', 'error')
       return
     }
 
-    await container.download.downloadBatch(results)
+    await container.download.downloadBatch(downloads)
   }
 
   const handleDownloadSingle = async (fileId: string) => {
-    const person = await flushPendingAutosave()
+    const person = await flushAndGetPerson()
 
     const fileEntry = useOdtStore.getState().files.find((f) => f.id === fileId)
     if (!fileEntry) return
-
-    if (fileEntry.blob && !pendingSaveData.current) {
-      container.download.downloadBlob(fileEntry.blob, fileEntry.fileName)
-      return
-    }
-
-    if (!fileEntry.file) {
-      toast('Ficheiro de origem não disponível para processamento.', 'error')
-      return
-    }
 
     const tagValueMap = buildTagMap(person, defaults)
 
@@ -268,13 +184,6 @@ export function DashboardPage() {
       toast(err instanceof Error ? err.message : 'Erro ao gerar o documento.', 'error')
     }
   }
-
-  const pendingFiles = files.filter((f) => f.status === 'pending')
-  const completedFiles = files.filter((f) => f.status === 'completed')
-
-  const overallProgress = files.length > 0
-    ? Math.round(files.reduce((sum, f) => sum + f.percent, 0) / files.length)
-    : 0
 
   const currentSaveStatus = selectedPersonId ? (saveStatus[selectedPersonId] ?? 'idle') : 'idle'
 
@@ -338,7 +247,6 @@ export function DashboardPage() {
           <div className="mb-4">
             <OdtUploadArea
               onFilesSelected={addFiles}
-              disabled={isProcessing}
             />
           </div>
 
@@ -346,22 +254,9 @@ export function DashboardPage() {
             files={files}
             onRemove={removeFile}
             onClear={clearFiles}
-            onDownload={completedFiles.length > 0 ? handleDownloadSingle : undefined}
-            isProcessing={isProcessing}
+            onDownload={handleDownloadSingle}
+            onDownloadAll={handleDownloadAll}
           />
-
-          <div className="mt-4">
-            <OdtProcessPanel
-              filesCount={pendingFiles.length}
-              isProcessing={isProcessing}
-              hasPendingFiles={pendingFiles.length > 0}
-              onProcess={handleProcessFiles}
-              onCancel={cancelProcessing}
-              onDownloadAll={handleDownloadAll}
-              hasCompletedFiles={completedFiles.length > 0 || files.some((f) => f.file)}
-              overallProgress={overallProgress}
-            />
-          </div>
 
         </div>
       </div>

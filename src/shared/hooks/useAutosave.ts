@@ -1,59 +1,74 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { useDebounce } from '@shared/hooks/useDebounce'
+import { useCallback, useEffect, useRef } from 'react'
 
-export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
-
-export function useAutosave<T>(
-  value: T,
+export function useAutosaveCallback<T>(
   save: (data: T) => Promise<void>,
   delay = 500,
-): { status: SaveStatus; error: string | null } {
-  const debounced = useDebounce(value, delay)
-  const [status, setStatus] = useState<SaveStatus>('idle')
-  const [error, setError] = useState<string | null>(null)
-  const lastSaved = useRef<T | null>(null)
+) {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const abortRef = useRef<AbortController | null>(null)
+  const pendingRef = useRef<T | null>(null)
 
-  const doSave = useCallback(
+  const performSave = useCallback(
     async (data: T) => {
       abortRef.current?.abort()
       const controller = new AbortController()
       abortRef.current = controller
 
-      setStatus('saving')
-      setError(null)
       try {
         await save(data)
-        if (controller.signal.aborted) return
-        lastSaved.current = data
-        setStatus('saved')
-      } catch (err) {
-        if (controller.signal.aborted) return
-        setError(err instanceof Error ? err.message : 'Erro ao salvar')
-        setStatus('error')
+      } catch {
+        // error handled by caller
       }
     },
     [save],
   )
 
-  useEffect(() => {
-    if (lastSaved.current === null) {
-      lastSaved.current = debounced
-      return
+  const schedule = useCallback(
+    (data: T) => {
+      pendingRef.current = data
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+      }
+      timerRef.current = setTimeout(() => {
+        const pending = pendingRef.current
+        if (pending) {
+          performSave(pending)
+        }
+      }, delay)
+    },
+    [delay, performSave],
+  )
+
+  const flush = useCallback(async () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
     }
-    if (JSON.stringify(debounced) === JSON.stringify(lastSaved.current)) return
-    doSave(debounced)
-  }, [debounced, doSave])
+    const data = pendingRef.current
+    pendingRef.current = null
+    if (data) {
+      await performSave(data)
+    }
+  }, [performSave])
+
+  const cancel = useCallback(() => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    pendingRef.current = null
+  }, [])
+
+  const isPending = pendingRef.current !== null
 
   useEffect(() => {
     return () => {
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+      }
       abortRef.current?.abort()
     }
   }, [])
 
-  if (status === 'saved') {
-    return { status, error: null }
-  }
-
-  return { status, error }
+  return { schedule, flush, cancel, isPending }
 }
