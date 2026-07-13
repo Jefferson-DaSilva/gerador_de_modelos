@@ -279,10 +279,10 @@ export function DashboardPage() {
   const currentSaveStatus = selectedPersonId ? (saveStatus[selectedPersonId] ?? 'idle') : 'idle'
 
   return (
-    <AppLayout title="Dashboard">
+    <AppLayout>
       <div className="flex gap-6">
         {/* Painel Esquerdo - Pessoas */}
-        <div className="w-80 flex-shrink-0">
+        <div className="w-96 flex-shrink-0">
           <div className="mb-4">
             <h2 className="text-base font-semibold text-gray-900">Pessoas</h2>
           </div>

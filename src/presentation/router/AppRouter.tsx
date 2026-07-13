@@ -20,7 +20,7 @@ export function AppRouter() {
                 : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
-            Dashboard
+Gerador de Documentos
           </button>
           <button
             onClick={() => setRoute('settings')}

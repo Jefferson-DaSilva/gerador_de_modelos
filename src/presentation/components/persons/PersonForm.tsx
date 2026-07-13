@@ -1,5 +1,6 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Input } from '@presentation/components/ui/Input'
+import { Textarea } from '@presentation/components/ui/Textarea'
 import { Button } from '@presentation/components/ui/Button'
 import { PersonFormSchema, type PersonFormData } from '@domain/schemas/PersonSchema'
 import type { Person } from '@domain/entities/Person'
@@ -37,9 +38,14 @@ export function PersonForm({
     address: initialData?.address ?? '',
       date: initialData?.date.formattedBR ?? '',
   })
+  const [isNameEditing, setIsNameEditing] = useState(mode !== 'edit')
   const [errors, setErrors] = useState<Record<string, string>>({})
+  const prevPersonIdRef = useRef<string | null | undefined>(initialData?.id)
 
   useEffect(() => {
+    const personChanged = initialData?.id !== prevPersonIdRef.current
+    prevPersonIdRef.current = initialData?.id ?? null
+
     if (initialData) {
       setForm({
         name: initialData.name,
@@ -53,6 +59,9 @@ export function PersonForm({
         date: initialData.date.formattedBR,
       })
       setErrors({})
+      if (personChanged) {
+        setIsNameEditing(mode !== 'edit')
+      }
     } else {
       setForm({
         name: '',
@@ -66,8 +75,9 @@ export function PersonForm({
         date: '',
       })
       setErrors({})
+      setIsNameEditing(true)
     }
-  }, [initialData])
+  }, [initialData, mode])
 
   const handleChange = (field: keyof PersonFormData, value: string) => {
     setForm((prev) => {
@@ -175,13 +185,38 @@ export function PersonForm({
         </div>
       )}
       <div className="grid grid-cols-1 gap-3">
-        <Input
-          label="Nome *"
-          value={form.name}
-          onChange={(e) => handleChange('name', e.target.value)}
-          error={errors.name}
-          placeholder="Nome completo"
-        />
+        {mode === 'edit' && !isNameEditing ? (
+          <div className="flex items-end gap-1">
+            <div className="flex-1">
+              <Input
+                label="Nome *"
+                value={form.name}
+                disabled
+                error={errors.name}
+                className="bg-amber-50 text-gray-600 cursor-not-allowed"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setIsNameEditing(true)}
+              className="mb-0.5 flex-shrink-0 rounded-md p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 transition-colors"
+              title="Editar nome"
+            >
+              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+              </svg>
+            </button>
+          </div>
+        ) : (
+          <Input
+            label="Nome *"
+            value={form.name}
+            onChange={(e) => handleChange('name', e.target.value)}
+            onBlur={() => { if (mode === 'edit') setIsNameEditing(false) }}
+            error={errors.name}
+            placeholder="Nome completo"
+          />
+        )}
         <Input
           label="CPF *"
           value={form.cpf}
@@ -237,12 +272,13 @@ export function PersonForm({
         />
       </div>
       <div>
-        <Input
+        <Textarea
           label="Endereço"
           value={form.address}
           onChange={(e) => handleChange('address', e.target.value)}
           error={errors.address}
           placeholder="Rua, número, bairro, cidade - UF"
+          rows={3}
         />
       </div>
 

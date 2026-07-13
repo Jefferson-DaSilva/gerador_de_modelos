@@ -36,7 +36,7 @@ export function SettingsPage() {
   }
 
   return (
-    <AppLayout title="Configurações">
+    <AppLayout>
       <div className="flex flex-col gap-8">
         <section>
           <h2 className="mb-4 text-lg font-semibold text-gray-900">Valores Padrão</h2>
@@ -66,7 +66,7 @@ export function SettingsPage() {
         <section>
           <h2 className="mb-4 text-lg font-semibold text-gray-900">Sobre</h2>
           <div className="rounded-lg border border-gray-200 bg-white p-6 text-sm text-gray-600">
-            <p><strong>Gerador de Modelos</strong> v1.0.0</p>
+            <p><strong>Gerador de Documentos</strong> v1.0.0</p>
             <p className="mt-1">Aplicação 100% offline para processamento de documentos .odt.</p>
             <p className="mt-1">Todos os dados são armazenados localmente no seu navegador.</p>
           </div>
