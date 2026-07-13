@@ -1,0 +1,1 @@
+if('serviceWorker' in navigator) {window.addEventListener('load', () => {navigator.serviceWorker.register('/gerador_de_modelos/sw.js', { scope: '/gerador_de_modelos/' })})}
