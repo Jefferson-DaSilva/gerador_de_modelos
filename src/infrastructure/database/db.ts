@@ -8,7 +8,6 @@ export interface PersonRecord {
   profession: string
   rg: string
   cpf: string
-  email: string
   address: string
   date: string
   createdAt: number
@@ -23,7 +22,6 @@ export interface DefaultValuesRecord {
   profession: string
   rg: string
   cpf: string
-  email: string
   address: string
   date: string
 }
@@ -36,18 +34,40 @@ export interface BackupMetaRecord {
   recordCounts: { persons: number; defaultValues: number }
 }
 
+export interface ModelsFolderRecord {
+  id: string
+  handle: FileSystemDirectoryHandle
+  folderName: string
+}
+
+export interface ModelsFolderMetaRecord {
+  id: string
+  activeFolderId: string | null
+}
+
 export class AppDatabase extends Dexie {
   persons!: Table<PersonRecord, string>
   defaultValues!: Table<DefaultValuesRecord, string>
   backupMetadata!: Table<BackupMetaRecord, string>
+  modelsFolder!: Table<ModelsFolderRecord, string>
+  modelsFolderMeta!: Table<ModelsFolderMetaRecord, string>
 
   constructor() {
     super('gerador_modelos_db')
 
     this.version(1).stores({
-      persons: 'id, name, cpf, email, createdAt',
+      persons: 'id, name, cpf, createdAt',
       defaultValues: 'id',
       backupMetadata: 'id',
+      modelsFolder: 'id',
+    })
+
+    this.version(2).stores({
+      persons: 'id, name, cpf, createdAt',
+      defaultValues: 'id',
+      backupMetadata: 'id',
+      modelsFolder: 'id',
+      modelsFolderMeta: 'id',
     })
   }
 }

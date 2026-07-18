@@ -15,7 +15,6 @@ function defaultsRecordToObject(record: unknown): DefaultValues {
     profession: obj.profession ?? '',
     rg: obj.rg ?? '',
     cpf: obj.cpf ?? '',
-    email: obj.email ?? '',
     address: obj.address ?? '',
     date: obj.date ?? '',
   }
@@ -120,7 +119,7 @@ export class BackupUseCase {
     }
 
     if (toInsert.length > 0) {
-      const persons = toInsert.map((r: { id: string; name: string; nationality: string; maritalStatus: string; profession: string; rg: string; cpf: string; email: string; address: string; date: string; createdAt: number; updatedAt: number }) => Person.fromPersistence(r))
+      const persons = toInsert.map((r: { id: string; name: string; nationality: string; maritalStatus: string; profession: string; rg: string; cpf: string; address: string; date: string; createdAt: number; updatedAt: number }) => Person.fromPersistence(r))
       await this.personRepo.bulkCreate(persons)
     }
 

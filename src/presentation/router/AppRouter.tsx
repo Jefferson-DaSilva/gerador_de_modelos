@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { AppLayout } from '@presentation/layouts/AppLayout'
 import { DashboardPage } from '@presentation/pages/DashboardPage'
 import { SettingsPage } from '@presentation/pages/SettingsPage'
 import { ToastContainer } from '@presentation/components/ui/Toast'
@@ -9,9 +10,9 @@ export function AppRouter() {
   const [route, setRoute] = useState<Route>('dashboard')
 
   return (
-    <div>
-      <nav className="border-b border-gray-200 bg-white">
-        <div className="mx-auto flex max-w-7xl items-center gap-4 px-4">
+    <>
+      <AppLayout>
+        <nav className="flex flex-shrink-0 items-center gap-1 border-b border-gray-200 bg-white px-2">
           <button
             onClick={() => setRoute('dashboard')}
             className={`border-b-2 px-3 py-2 text-sm font-medium transition-colors ${
@@ -20,7 +21,7 @@ export function AppRouter() {
                 : 'border-transparent text-gray-500 hover:text-gray-700'
             }`}
           >
-Gerador de Documentos
+            Gerador de Documentos
           </button>
           <button
             onClick={() => setRoute('settings')}
@@ -32,13 +33,15 @@ Gerador de Documentos
           >
             Configurações
           </button>
-        </div>
-      </nav>
+        </nav>
 
-      {route === 'dashboard' && <DashboardPage />}
-      {route === 'settings' && <SettingsPage />}
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+          {route === 'dashboard' && <DashboardPage />}
+          {route === 'settings' && <SettingsPage />}
+        </div>
+      </AppLayout>
 
       <ToastContainer />
-    </div>
+    </>
   )
 }

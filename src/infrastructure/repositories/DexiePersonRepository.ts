@@ -85,8 +85,7 @@ export class DexiePersonRepository implements IPersonRepository {
       return all.filter(
         (p) =>
           p.name.toLowerCase().includes(lower) ||
-          p.cpf.raw.includes(query) ||
-          p.email.raw.includes(lower),
+          p.cpf.raw.includes(query),
       )
     } catch (err) {
       throw wrapIndexedDbError(err, 'DexiePersonRepository.searchByName')

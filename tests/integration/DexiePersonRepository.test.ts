@@ -18,7 +18,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '12345678',
       cpf: '52998224725',
-      email: 'joao@example.com',
       address: 'Rua A, 123',
       date: '1990-01-01',
     })
@@ -44,7 +43,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '1',
       cpf: '52998224725',
-      email: 'a@example.com',
       address: 'Rua A',
       date: '1990-01-01',
     })
@@ -55,7 +53,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '2',
       cpf: '49258908830',
-      email: 'b@example.com',
       address: 'Rua B',
       date: '1990-01-01',
     })
@@ -75,7 +72,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '12345678',
       cpf: '52998224725',
-      email: 'joao@example.com',
       address: 'Rua A, 123',
       date: '1990-01-01',
     })
@@ -96,7 +92,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '12345678',
       cpf: '52998224725',
-      email: 'joao@example.com',
       address: 'Rua A, 123',
       date: '1990-01-01',
     })
@@ -118,7 +113,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '12345678',
       cpf: '52998224725',
-      email: 'joao@example.com',
       address: 'Rua A, 123',
       date: '1990-01-01',
     })
@@ -135,7 +129,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '1',
       cpf: '52998224725',
-      email: 'a@example.com',
       address: 'Rua A',
       date: '1990-01-01',
     })
@@ -146,7 +139,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '2',
       cpf: '49258908830',
-      email: 'b@example.com',
       address: 'Rua B',
       date: '1990-01-01',
     })
@@ -163,7 +155,6 @@ describe('DexiePersonRepository', () => {
       profession: 'Engenheiro',
       rg: '1',
       cpf: '52998224725',
-      email: 'maria@example.com',
       address: 'Rua A',
       date: '1990-01-01',
     })

@@ -8,7 +8,6 @@ export interface PersonDTO {
   profession: string
   rg: string
   cpf: string
-  email: string
   address: string
   date: string
   createdAt: number
@@ -24,7 +23,6 @@ export function personToDTO(person: Person): PersonDTO {
     profession: person.profession,
     rg: person.rg,
     cpf: person.cpf.raw,
-    email: person.email.raw,
     address: person.address,
     date: person.date.raw,
     createdAt: person.createdAt,

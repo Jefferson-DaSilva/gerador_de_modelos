@@ -8,7 +8,6 @@ export const PersonRecordSchema = z.object({
   profession: z.string(),
   rg: z.string(),
   cpf: z.string(),
-  email: z.string(),
   address: z.string(),
   date: z.string(),
   createdAt: z.number(),

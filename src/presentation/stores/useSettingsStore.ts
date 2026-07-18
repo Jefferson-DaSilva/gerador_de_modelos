@@ -20,7 +20,6 @@ export const useSettingsStore = create<SettingsStore>((set) => ({
     profession: '',
     rg: '',
     cpf: '',
-    email: '',
     address: '',
     date: '',
   },

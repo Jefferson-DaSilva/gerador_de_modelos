@@ -1,11 +1,10 @@
-import { useEffect, useCallback } from 'react'
-import { AppLayout } from '@presentation/layouts/AppLayout'
+import { useEffect, useCallback, useState } from 'react'
 import { usePersonStore } from '@presentation/stores/usePersonStore'
 import { useOdtStore } from '@presentation/stores/useOdtStore'
 import { useSettingsStore } from '@presentation/stores/useSettingsStore'
+import { useModelsFolderStore } from '@presentation/stores/useModelsFolderStore'
 import { PersonForm } from '@presentation/components/persons/PersonForm'
-import { PersonList } from '@presentation/components/persons/PersonList'
-import { OdtUploadArea } from '@presentation/components/odt/OdtUploadArea'
+import { PersonsDrawer } from '@presentation/components/persons/PersonsDrawer'
 import { OdtFileList } from '@presentation/components/odt/OdtFileList'
 import { toast } from '@presentation/components/ui/Toast'
 import { useAutosaveCallback } from '@shared/hooks/useAutosave'
@@ -50,12 +49,32 @@ export function DashboardPage() {
 
   const {
     files,
-    addFiles,
+    selectedIds,
+    setFiles,
     removeFile,
     clearFiles,
+    toggleSelected,
+    selectAll,
+    clearSelection,
   } = useOdtStore()
 
   const { defaults, loadDefaults } = useSettingsStore()
+  const { folders, activeFolderId, loadOdtFiles, restoreFolders, setActiveFolder } = useModelsFolderStore()
+
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  const activeFolderName = folders.find((f) => f.id === activeFolderId)?.folderName ?? null
+
+  const loadFolderFiles = useCallback(async () => {
+    const odtFiles = await loadOdtFiles()
+    setFiles(odtFiles)
+  }, [loadOdtFiles, setFiles])
+
+  const handleFolderChange = useCallback(async (folderId: string) => {
+    await setActiveFolder(folderId)
+    const odtFiles = await loadOdtFiles(folderId)
+    setFiles(odtFiles)
+  }, [setActiveFolder, loadOdtFiles, setFiles])
 
   const autosave = useAutosaveCallback<PersonFormData>(
     async (data) => {
@@ -78,15 +97,23 @@ export function DashboardPage() {
   const { schedule, flush, cancel } = autosave
 
   useEffect(() => {
+    let cancelled = false
     loadPersons()
     loadDefaults()
-  }, [loadPersons, loadDefaults])
+    restoreFolders().then(async () => {
+      if (cancelled) return
+      const odtFiles = await loadOdtFiles()
+      setFiles(odtFiles)
+    })
+    return () => { cancelled = true }
+  }, [loadPersons, loadDefaults, restoreFolders, loadOdtFiles, setFiles])
 
   const selectedPerson = persons.find((p) => p.id === selectedPersonId) ?? null
 
-  const handleSelectPerson = useCallback(
+  const handleDrawerSelect = useCallback(
     (id: string) => {
       selectPerson(id)
+      setDrawerOpen(false)
     },
     [selectPerson],
   )
@@ -98,7 +125,8 @@ export function DashboardPage() {
 
   const handleCreatePerson = async (data: PersonFormData) => {
     const parsed = PersonFormSchema.parse(data)
-    await createPerson(parsed)
+    const person = await createPerson(parsed)
+    selectPerson(person.id)
     toast('Pessoa cadastrada com sucesso!', 'success')
   }
 
@@ -126,12 +154,17 @@ export function DashboardPage() {
   }
 
   const handleDownloadAll = async () => {
+    const state = useOdtStore.getState()
+    const currentSelected = state.selectedIds
+    if (currentSelected.size === 0) return
+
     const person = await flushAndGetPerson()
-    const currentFiles = useOdtStore.getState().files
+    const currentFiles = state.files
+    const selectedFiles = currentFiles.filter((f) => currentSelected.has(f.id))
     const tagValueMap = buildTagMap(person, defaults)
     const downloads: { docId: string; fileName: string; status: 'completed'; blob: Blob }[] = []
 
-    for (const fileEntry of currentFiles) {
+    for (const fileEntry of selectedFiles) {
       try {
         const result = await container.processOdt.execute({
           files: [{ id: fileEntry.id, file: fileEntry.file }],
@@ -185,81 +218,144 @@ export function DashboardPage() {
     }
   }
 
+  const handleToggleSelectAll = useCallback(() => {
+    const state = useOdtStore.getState()
+    if (state.selectedIds.size === state.files.length) {
+      clearSelection()
+    } else {
+      selectAll()
+    }
+  }, [clearSelection, selectAll])
+
   const currentSaveStatus = selectedPersonId ? (saveStatus[selectedPersonId] ?? 'idle') : 'idle'
 
   return (
-    <AppLayout>
-      <div className="flex gap-6">
-        {/* Painel Esquerdo - Pessoas */}
-        <div className="w-96 flex-shrink-0">
-          <div className="mb-4">
-            <h2 className="text-base font-semibold text-gray-900">Pessoas</h2>
-          </div>
-
-          {/* Formulário */}
-          <div className="mb-4 rounded-lg border border-gray-200 bg-white p-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-sm font-medium text-gray-700">
-                {selectedPerson ? `Editar: ${selectedPerson.name}` : 'Nova Pessoa'}
-              </h3>
-              {selectedPerson && (
-                <button
-                  onClick={handleNewPerson}
-                  className="text-xs text-blue-600 hover:text-blue-800"
-                  type="button"
-                >
-                  + Nova Pessoa
-                </button>
-              )}
-            </div>
-            <PersonForm
-              key={selectedPerson?.id ?? 'new'}
-              initialData={selectedPerson}
-              mode={selectedPerson ? 'edit' : 'create'}
-              onSubmit={!selectedPerson ? handleCreatePerson : undefined}
-              onChange={selectedPerson ? handleAutosave : undefined}
-              saveStatus={selectedPerson ? currentSaveStatus : undefined}
-            />
-          </div>
-
-          {/* Lista */}
-          <PersonList
-            persons={persons}
-            selectedId={selectedPersonId}
-            loading={personsLoading}
-            onSelect={handleSelectPerson}
-            onDelete={handleDeletePerson}
-            saveStatus={saveStatus}
-          />
+    <div className="flex min-h-0 flex-1 gap-6 py-4">
+      {/* Painel Esquerdo - Pessoas */}
+      <div className="flex w-80 flex-shrink-0 flex-col gap-3 xl:w-96">
+        <div className="flex flex-shrink-0 items-center justify-between">
+          <h2 className="text-base font-semibold text-gray-900">Pessoas</h2>
+          <div className="flex items-center gap-3">
+          {selectedPerson && (
+            <button
+              onClick={handleNewPerson}
+              className="text-xs text-blue-600 hover:text-blue-800"
+              type="button"
+            >
+              + Nova Pessoa
+            </button>
+          )}
+          <button
+            onClick={() => setDrawerOpen(true)}
+            type="button"
+            disabled={persons.length === 0}
+            className="text-xs text-blue-600 hover:text-blue-800 disabled:opacity-40 disabled:hover:text-blue-600"
+          >
+            Ver Cadastradas ({persons.length})
+          </button>
+        </div>
         </div>
 
-        {/* Painel Central - Modelos ODT */}
-        <div className="flex-1">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-base font-semibold text-gray-900">Modelos ODT</h2>
-            {selectedPerson && (
-              <p className="text-sm text-blue-700">
-                Pessoa selecionada: <strong>{selectedPerson.name}</strong>
-              </p>
-            )}
+        {/* Formulário */}
+        <div className="flex-shrink-0 rounded-lg border border-gray-200 bg-white p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <h3 className="truncate text-sm font-medium text-gray-700">
+              {selectedPerson ? `Editar: ${selectedPerson.name}` : 'Nova Pessoa'}
+            </h3>
           </div>
-
-          <div className="mb-4">
-            <OdtUploadArea
-              onFilesSelected={addFiles}
-            />
-          </div>
-
-          <OdtFileList
-            files={files}
-            onRemove={removeFile}
-            onClear={clearFiles}
-            onDownload={handleDownloadSingle}
-            onDownloadAll={handleDownloadAll}
+          <PersonForm
+            key={selectedPerson?.id ?? 'new'}
+            initialData={selectedPerson}
+            defaultValues={selectedPerson ? undefined : defaults}
+            mode={selectedPerson ? 'edit' : 'create'}
+            onSubmit={!selectedPerson ? handleCreatePerson : undefined}
+            onChange={selectedPerson ? handleAutosave : undefined}
+            saveStatus={selectedPerson ? currentSaveStatus : undefined}
           />
-
         </div>
       </div>
-    </AppLayout>
+
+      {/* Painel Central - Modelos ODT */}
+      <div className="flex min-h-0 flex-1 flex-col gap-3">
+        <div className="flex flex-shrink-0 items-center justify-between">
+          <h2 className="text-base font-semibold text-gray-900">Modelos ODT</h2>
+          {selectedPerson && (
+            <p className="text-sm text-blue-700">
+              Pessoa selecionada: <strong>{selectedPerson.name}</strong>
+            </p>
+          )}
+        </div>
+
+        {!activeFolderName ? (
+          <div className="flex min-h-0 flex-1 items-center justify-center rounded-lg border border-dashed border-gray-300 bg-white p-8 text-center">
+            <div>
+              <p className="text-sm text-gray-600">
+                Nenhuma pasta de modelos configurada.
+              </p>
+              <p className="mt-1 text-xs text-gray-400">
+                Use a aba <span className="font-medium">Configurações</span> para selecionar uma pasta com modelos .odt.
+              </p>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="flex flex-shrink-0 items-center justify-between">
+              <div className="flex items-center gap-3">
+                <p className="text-sm text-gray-600">
+                  Pasta: <span className="font-medium">{activeFolderName}</span>
+                </p>
+                {folders.length > 1 && (
+                  <select
+                    value={activeFolderId ?? ''}
+                    onChange={(e) => handleFolderChange(e.target.value)}
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500"
+                  >
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.folderName}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={loadFolderFiles}
+                className="flex items-center gap-1 rounded-md px-2 py-1 text-xs text-gray-600 hover:bg-gray-100"
+              >
+                <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                </svg>
+                Atualizar
+              </button>
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col rounded-lg border border-gray-200 bg-white p-3">
+              <OdtFileList
+                files={files}
+                selectedIds={selectedIds}
+                onToggleSelect={toggleSelected}
+                onToggleSelectAll={handleToggleSelectAll}
+                onRemove={removeFile}
+                onClear={clearFiles}
+                onDownload={handleDownloadSingle}
+                onDownloadAll={handleDownloadAll}
+                pageSize={8}
+              />
+            </div>
+          </>
+        )}
+      </div>
+
+      <PersonsDrawer
+        open={drawerOpen}
+        onClose={() => setDrawerOpen(false)}
+        persons={persons}
+        selectedId={selectedPersonId}
+        loading={personsLoading}
+        onSelect={handleDrawerSelect}
+        onDelete={handleDeletePerson}
+        saveStatus={saveStatus}
+      />
+    </div>
   )
 }

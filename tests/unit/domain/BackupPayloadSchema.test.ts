@@ -23,7 +23,6 @@ describe('BackupPayloadSchema', () => {
           profession: 'Engenheiro',
           rg: '12345678',
           cpf: '52998224725',
-          email: 'joao@example.com',
           address: 'Rua A, 123',
           date: '1990-01-01',
           createdAt: 1700000000000,

@@ -13,7 +13,7 @@ interface PersonStore {
   saveStatus: Record<string, SaveStatus>
 
   loadPersons: () => Promise<void>
-  createPerson: (data: PersonFormOutput) => Promise<void>
+  createPerson: (data: PersonFormOutput) => Promise<Person>
   updatePerson: (id: string, data: Partial<PersonFormOutput>) => Promise<void>
   deletePerson: (id: string) => Promise<void>
   selectPerson: (id: string | null) => void
@@ -44,6 +44,7 @@ export const usePersonStore = create<PersonStore>((set, get) => ({
     try {
       const person = await container.managePerson.create(data)
       set((state) => ({ persons: [person, ...state.persons], loading: false }))
+      return person
     } catch (err) {
       set({ error: err instanceof Error ? err.message : 'Erro ao criar pessoa', loading: false })
       throw err

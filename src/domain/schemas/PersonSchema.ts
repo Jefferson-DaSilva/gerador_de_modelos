@@ -1,6 +1,5 @@
 import { z } from 'zod'
 import { CPF } from '@domain/value-objects/CPF'
-import { Email } from '@domain/value-objects/Email'
 import { DateVO } from '@domain/value-objects/DateVO'
 
 function brDateToISO(value: string): string {
@@ -23,10 +22,6 @@ export const PersonFormSchema = z.object({
     .string()
     .transform((s) => s.replace(/\D/g, ''))
     .refine((s) => CPF.isValid(s), 'CPF inválido'),
-  email: z
-    .string()
-    .transform((s) => s.trim().toLowerCase())
-    .refine((s) => Email.isValid(s), 'E-mail inválido'),
   address: z.string().max(500).transform((s) => s.trim()).optional().default(''),
   date: z
     .string()

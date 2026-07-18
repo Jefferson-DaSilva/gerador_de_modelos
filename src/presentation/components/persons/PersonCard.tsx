@@ -30,7 +30,6 @@ export function PersonCard({ person, isSelected, onSelect, onDelete, saveStatus 
         <div className="min-w-0 flex-1">
           <h4 className="truncate text-sm font-medium text-gray-900">{person.name}</h4>
           <p className="mt-0.5 text-xs text-gray-500">{person.cpf.formatted}</p>
-          <p className="truncate text-xs text-gray-500">{person.email.raw}</p>
           {isSelected && saveStatus !== 'idle' && (
             <p className="mt-1 text-xs">
               {saveStatus === 'saving' && (

@@ -24,7 +24,6 @@ describe('DexieSettingsRepository', () => {
       profession: '',
       rg: '',
       cpf: '',
-      email: '',
       address: '',
       date: '',
     })

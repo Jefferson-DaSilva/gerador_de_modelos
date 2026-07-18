@@ -3,7 +3,6 @@ import { CPF } from '@domain/value-objects/CPF'
 const CPF_LENGTH = 11
 const ALL_DIGITS_EQUAL = /^(\d)\1{10}$/
 const BR_DATE_REGEX = /^\d{2}\/\d{2}\/\d{4}$/
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 export function validateCPFInline(value: string): string | null {
   if (!value) return null
@@ -17,19 +16,6 @@ export function validateCPFInline(value: string): string | null {
   }
   if (!CPF.validateChecksum(cleaned)) {
     return 'CPF inválido: dígitos verificadores incorretos'
-  }
-  return null
-}
-
-export function validateEmailInline(value: string): string | null {
-  if (!value) return null
-  const trimmed = value.trim()
-  if (trimmed.length === 0) return null
-  if (!EMAIL_REGEX.test(trimmed)) {
-    return 'Digite um e-mail válido (ex.: nome@dominio.com)'
-  }
-  if (trimmed.length > 254) {
-    return 'E-mail excede o tamanho máximo de 254 caracteres'
   }
   return null
 }

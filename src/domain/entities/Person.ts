@@ -1,5 +1,4 @@
 import { CPF } from '@domain/value-objects/CPF'
-import { Email } from '@domain/value-objects/Email'
 import { DateVO } from '@domain/value-objects/DateVO'
 
 export interface PersonData {
@@ -10,7 +9,6 @@ export interface PersonData {
   profession: string
   rg: string
   cpf: string
-  email: string
   address: string
   date: string
   createdAt: number
@@ -26,7 +24,6 @@ export class Person {
     public readonly profession: string,
     public readonly rg: string,
     public readonly cpf: CPF,
-    public readonly email: Email,
     public readonly address: string,
     public readonly date: DateVO,
     public readonly createdAt: number,
@@ -40,7 +37,6 @@ export class Person {
     profession: string
     rg: string
     cpf: string
-    email: string
     address: string
     date: string
     id?: string
@@ -60,7 +56,6 @@ export class Person {
       data.profession.trim(),
       data.rg.trim(),
       CPF.create(data.cpf),
-      Email.create(data.email),
       data.address.trim(),
       DateVO.create(data.date),
       data.createdAt ?? now,
@@ -77,7 +72,6 @@ export class Person {
       data.profession,
       data.rg,
       CPF.create(data.cpf),
-      Email.create(data.email),
       data.address,
       DateVO.create(data.date),
       data.createdAt,
@@ -94,7 +88,6 @@ export class Person {
       profession: this.profession,
       rg: this.rg,
       cpf: this.cpf.raw,
-      email: this.email.raw,
       address: this.address,
       date: this.date.raw,
       createdAt: this.createdAt,
@@ -104,15 +97,13 @@ export class Person {
 
   toTagMap(): Record<string, string> {
     return {
-      NOME: this.name,
+      NOME: this.name.toUpperCase(),
       NACIONALIDADE: this.nationality,
       'ESTADO CIVIL': this.maritalStatus,
       PROFISSAO: this.profession,
       PROFISSÃO: this.profession,
       RG: this.rg,
-      CPF: this.cpf.raw,
-      EMAIL: this.email.raw,
-      'E-MAIL': this.email.raw,
+      CPF: this.cpf.formatted,
       ENDERECO: this.address,
       ENDEREÇO: this.address,
       DATA: this.date.formattedExtenso,
@@ -126,7 +117,6 @@ export class Person {
     profession: string
     rg: string
     cpf: string
-    email: string
     address: string
     date: string
   }>): Person {
@@ -138,7 +128,6 @@ export class Person {
       partial.profession?.trim() ?? this.profession,
       partial.rg?.trim() ?? this.rg,
       partial.cpf ? CPF.create(partial.cpf) : this.cpf,
-      partial.email ? Email.create(partial.email) : this.email,
       partial.address?.trim() ?? this.address,
       partial.date ? DateVO.create(partial.date) : this.date,
       this.createdAt,

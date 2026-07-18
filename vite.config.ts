@@ -5,8 +5,6 @@ import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'path'
 
-const host = process.env.TAURI_DEV_HOST
-
 export default defineConfig({
   base: process.env.GITHUB_PAGES ? '/gerador_de_modelos/' : '/',
   plugins: [
@@ -50,11 +48,8 @@ export default defineConfig({
       '@di': path.resolve(__dirname, 'src/di'),
     },
   },
-  clearScreen: false,
   server: {
-    host: host ?? false,
     port: 5173,
-    strictPort: true,
   },
   worker: {
     format: 'es',

@@ -4,12 +4,15 @@ import { Textarea } from '@presentation/components/ui/Textarea'
 import { Button } from '@presentation/components/ui/Button'
 import { PersonFormSchema, type PersonFormData } from '@domain/schemas/PersonSchema'
 import type { Person } from '@domain/entities/Person'
-import { validateCPFInline, validateEmailInline, validateDateInline } from '@shared/utils/validation'
+import { validateCPFInline, validateDateInline } from '@shared/utils/validation'
+import { formatCPF, cpfCursorPos, formatDate, dateCursorPos } from '@shared/utils/format'
+import type { DefaultValues } from '@domain/schemas/DefaultValuesSchema'
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
 interface PersonFormProps {
   initialData?: Person | null
+  defaultValues?: DefaultValues
   mode: 'create' | 'edit'
   onSubmit?: (data: PersonFormData) => Promise<void>
   onChange?: (data: PersonFormData) => void
@@ -18,8 +21,30 @@ interface PersonFormProps {
   saveStatus?: SaveStatus
 }
 
+function todayBR(): string {
+  const d = new Date()
+  const dd = String(d.getDate()).padStart(2, '0')
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const yyyy = d.getFullYear()
+  return `${dd}/${mm}/${yyyy}`
+}
+
+function defaultForm(defaultValues?: DefaultValues): PersonFormData {
+  return {
+    name: defaultValues?.name ?? '',
+    nationality: defaultValues?.nationality ?? '',
+    maritalStatus: defaultValues?.maritalStatus ?? '',
+    profession: defaultValues?.profession ?? '',
+    rg: defaultValues?.rg ?? '',
+    cpf: defaultValues?.cpf ? formatCPF(defaultValues.cpf) : '',
+    address: defaultValues?.address ?? '',
+    date: todayBR(),
+  }
+}
+
 export function PersonForm({
   initialData,
+  defaultValues,
   mode,
   onSubmit,
   onChange,
@@ -27,20 +52,41 @@ export function PersonForm({
   loading = false,
   saveStatus = 'idle',
 }: PersonFormProps) {
-  const [form, setForm] = useState<PersonFormData>({
-    name: initialData?.name ?? '',
-    nationality: initialData?.nationality ?? '',
-    maritalStatus: initialData?.maritalStatus ?? '',
-    profession: initialData?.profession ?? '',
-    rg: initialData?.rg ?? '',
-    cpf: initialData?.cpf.toString() ?? '',
-    email: initialData?.email.toString() ?? '',
-    address: initialData?.address ?? '',
-      date: initialData?.date.formattedBR ?? '',
-  })
+  const [form, setForm] = useState<PersonFormData>(() =>
+    initialData
+      ? {
+          name: initialData.name,
+          nationality: initialData.nationality,
+          maritalStatus: initialData.maritalStatus,
+          profession: initialData.profession,
+          rg: initialData.rg,
+          cpf: formatCPF(initialData.cpf.raw),
+          address: initialData.address,
+          date: initialData.date.formattedBR,
+        }
+      : defaultForm(defaultValues),
+  )
   const [isNameEditing, setIsNameEditing] = useState(mode !== 'edit')
   const [errors, setErrors] = useState<Record<string, string>>({})
   const prevPersonIdRef = useRef<string | null | undefined>(initialData?.id)
+  const cpfRef = useRef<HTMLInputElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
+  const pendingCPFCursor = useRef<number | null>(null)
+  const pendingDateCursor = useRef<number | null>(null)
+
+  useEffect(() => {
+    if (pendingCPFCursor.current !== null && cpfRef.current) {
+      cpfRef.current.setSelectionRange(pendingCPFCursor.current, pendingCPFCursor.current)
+      pendingCPFCursor.current = null
+    }
+  }, [form.cpf])
+
+  useEffect(() => {
+    if (pendingDateCursor.current !== null && dateRef.current) {
+      dateRef.current.setSelectionRange(pendingDateCursor.current, pendingDateCursor.current)
+      pendingDateCursor.current = null
+    }
+  }, [form.date])
 
   useEffect(() => {
     const personChanged = initialData?.id !== prevPersonIdRef.current
@@ -53,8 +99,7 @@ export function PersonForm({
         maritalStatus: initialData.maritalStatus,
         profession: initialData.profession,
         rg: initialData.rg,
-        cpf: initialData.cpf.raw,
-        email: initialData.email.raw,
+        cpf: formatCPF(initialData.cpf.raw),
         address: initialData.address,
         date: initialData.date.formattedBR,
       })
@@ -63,21 +108,11 @@ export function PersonForm({
         setIsNameEditing(mode !== 'edit')
       }
     } else {
-      setForm({
-        name: '',
-        nationality: '',
-        maritalStatus: '',
-        profession: '',
-        rg: '',
-        cpf: '',
-        email: '',
-        address: '',
-        date: '',
-      })
+      setForm(defaultForm(defaultValues))
       setErrors({})
       setIsNameEditing(true)
     }
-  }, [initialData, mode])
+  }, [initialData, mode, defaultValues])
 
   const handleChange = (field: keyof PersonFormData, value: string) => {
     setForm((prev) => {
@@ -96,15 +131,26 @@ export function PersonForm({
     }
   }
 
+  const handleCPFChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const formatted = formatCPF(e.target.value)
+    const rawDigits = e.target.value.replace(/\D/g, '').length
+    pendingCPFCursor.current = cpfCursorPos(rawDigits)
+    handleChange('cpf', formatted)
+  }
+
+  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const formatted = formatDate(e.target.value)
+    const rawDigits = e.target.value.replace(/\D/g, '').length
+    pendingDateCursor.current = dateCursorPos(rawDigits)
+    handleChange('date', formatted)
+  }
+
   const handleBlur = useCallback(
     (field: keyof PersonFormData) => {
       let message: string | null = null
       switch (field) {
         case 'cpf':
           message = validateCPFInline(form.cpf)
-          break
-        case 'email':
-          message = validateEmailInline(form.email)
           break
         case 'date':
           message = validateDateInline(form.date)
@@ -114,7 +160,7 @@ export function PersonForm({
         setErrors((prev) => ({ ...prev, [field]: message }))
       }
     },
-    [form.cpf, form.email, form.date],
+    [form.cpf, form.date],
   )
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,18 +182,6 @@ export function PersonForm({
 
     try {
       await onSubmit?.(form)
-      setForm({
-        name: '',
-        nationality: '',
-        maritalStatus: '',
-        profession: '',
-        rg: '',
-        cpf: '',
-        email: '',
-        address: '',
-        date: '',
-      })
-      setErrors({})
     } catch {
       // error handled by parent
     }
@@ -184,12 +218,12 @@ export function PersonForm({
           )}
         </div>
       )}
-      <div className="grid grid-cols-1 gap-3">
+      <div className="grid grid-cols-2 gap-2.5">
         {mode === 'edit' && !isNameEditing ? (
-          <div className="flex items-end gap-1">
+          <div className="col-span-2 flex items-end gap-1">
             <div className="flex-1">
               <Input
-                label="Nome *"
+                label="Nome"
                 value={form.name}
                 disabled
                 error={errors.name}
@@ -208,67 +242,55 @@ export function PersonForm({
             </button>
           </div>
         ) : (
-          <Input
-            label="Nome *"
-            value={form.name}
-            onChange={(e) => handleChange('name', e.target.value)}
-            onBlur={() => { if (mode === 'edit') setIsNameEditing(false) }}
-            error={errors.name}
-            placeholder="Nome completo"
-          />
+          <div className="col-span-2">
+            <Input
+              label="Nome"
+              value={form.name}
+              onChange={(e) => handleChange('name', e.target.value)}
+              onBlur={() => { if (mode === 'edit') setIsNameEditing(false) }}
+              error={errors.name}
+            />
+          </div>
         )}
         <Input
-          label="CPF *"
+          label="CPF"
+          ref={cpfRef}
           value={form.cpf}
-          onChange={(e) => handleChange('cpf', e.target.value)}
+          onChange={handleCPFChange}
           onBlur={() => handleBlur('cpf')}
           error={errors.cpf}
-          placeholder="123.456.789-00"
         />
         <Input
-          label="E-mail *"
-          type="email"
-          value={form.email}
-          onChange={(e) => handleChange('email', e.target.value)}
-          onBlur={() => handleBlur('email')}
-          error={errors.email}
-          placeholder="email@exemplo.com"
-        />
-        <Input
-          label="Data *"
+          label="Data"
+          ref={dateRef}
           value={form.date}
-          onChange={(e) => handleChange('date', e.target.value)}
+          onChange={handleDateChange}
           onBlur={() => handleBlur('date')}
           error={errors.date}
-          placeholder="dd/mm/aaaa"
         />
         <Input
           label="Nacionalidade"
           value={form.nationality}
           onChange={(e) => handleChange('nationality', e.target.value)}
           error={errors.nationality}
-          placeholder="Brasileiro(a)"
         />
         <Input
           label="Estado Civil"
           value={form.maritalStatus}
           onChange={(e) => handleChange('maritalStatus', e.target.value)}
           error={errors.maritalStatus}
-          placeholder="Solteiro(a)"
         />
         <Input
           label="Profissão"
           value={form.profession}
           onChange={(e) => handleChange('profession', e.target.value)}
           error={errors.profession}
-          placeholder="Engenheiro(a)"
         />
         <Input
           label="RG"
           value={form.rg}
           onChange={(e) => handleChange('rg', e.target.value)}
           error={errors.rg}
-          placeholder="12.345.678-9"
         />
       </div>
       <div>
@@ -277,8 +299,7 @@ export function PersonForm({
           value={form.address}
           onChange={(e) => handleChange('address', e.target.value)}
           error={errors.address}
-          placeholder="Rua, número, bairro, cidade - UF"
-          rows={3}
+          rows={2}
         />
       </div>
 

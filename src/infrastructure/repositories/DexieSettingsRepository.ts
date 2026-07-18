@@ -18,7 +18,6 @@ export class DexieSettingsRepository implements ISettingsRepository {
           profession: '',
           rg: '',
           cpf: '',
-          email: '',
           address: '',
           date: '',
         }
@@ -32,7 +31,6 @@ export class DexieSettingsRepository implements ISettingsRepository {
         profession: record.profession,
         rg: record.rg,
         cpf: record.cpf,
-        email: record.email,
         address: record.address,
         date: record.date,
       }

@@ -22,11 +22,11 @@ describe('TagReplacer', () => {
     })
 
     it('should handle tags with accents and special chars', () => {
-      const xml = '<text>{{ENDEREÇO}} e {{PROFISSÃO}} e {{E-MAIL}}</text>'
+      const xml = '<text>{{ENDEREÇO}} e {{PROFISSÃO}} e {{CPF-RG}}</text>'
       const tags = TagReplacer.extractTags(xml)
       expect(tags).toContain('ENDEREÇO')
       expect(tags).toContain('PROFISSÃO')
-      expect(tags).toContain('E-MAIL')
+      expect(tags).toContain('CPF-RG')
     })
 
     it('should handle tags with spaces', () => {

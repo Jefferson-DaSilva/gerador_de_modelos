@@ -28,7 +28,6 @@ describe('ProcessOdtPipeline', () => {
       PROFISSAO: 'Engenheiro',
       RG: '12.345.678-9',
       CPF: '123.456.789-00',
-      EMAIL: 'joao@exemplo.com',
       ENDERECO: 'Rua das Flores, 123 - Centro',
       DATA: '15 de março de 1985',
     }
